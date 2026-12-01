@@ -87,13 +87,13 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **Desktop 客户端安装**
 
 ```powershell
-dsh plugin --profile desktop add "file:$env:USERPROFILE\.dsh\plugin-cache\dsh-autocompact-0.1.8.tgz"
+dsh plugin --profile desktop add "file:$env:USERPROFILE\.dsh\plugin-cache\dsh-autocompact-0.1.9.tgz"
 ```
 
 **CLI / Web Profile 安装**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.1.8.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.1.9.tgz
 ```
 
 重启客户端后即可自动生效：

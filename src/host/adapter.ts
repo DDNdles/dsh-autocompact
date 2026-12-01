@@ -221,8 +221,7 @@ export async function buildConversationSnapshot(
       safeCutBefore,
       safeCutAfter,
       alreadyPruned:
-        ev.surfaceOp?.op === 'replace' ||
-        (Array.isArray(ev.sourceEventSeqs) && ev.sourceEventSeqs.length > 0) ||
+        (typeof ev.surfaceOp === 'object' && ev.surfaceOp?.op === 'replace') ||
         /\[(?:\.\.\.\s*tool result|pruned\s+(?:\d+\s+noisy lines|tool result))/i.test(text),
       timestampMs: typeof ev.time === 'number' ? ev.time : undefined,
     });

@@ -8,6 +8,7 @@ import {
 } from '@deepseek-ai/dsh-compaction';
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths';
 import { CONTEXT_WINDOW_EXCEEDED_CODE } from '@deepseek-ai/dsh-llm';
+import { SessionSeq } from '@deepseek-ai/dsh-session';
 import {
   createCompactionAlgorithm,
   type CompactionAlgorithm,
@@ -130,10 +131,101 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
   const runtimeBySession = new Map<string, SessionRuntimeState>();
   const activeAgentsBySessionId = new Map<string, any>();
   const busySessions = new Set<string>();
+  const hydratedSessions = new Set<string>();
 
   ctx.effect(() => () => {
     savings.close();
   }, 'dsh-autocompact: close savings tracker');
+
+  function hydrateSessionFromEvents(session: any): void {
+    const sessionId = String(session?.id ?? '');
+    if (!sessionId || savings.hasSession(sessionId) || hydratedSessions.has(sessionId)) return;
+    if (typeof session?.eventAt !== 'function') return;
+    const maxSeq = typeof session?.seq === 'number' ? session.seq : 0;
+    if (maxSeq <= 0) return;
+    hydratedSessions.add(sessionId);
+
+    let compactionCount = 0;
+    let pruneCount = 0;
+    let directTokensReduced = 0;
+    let activeReducedTokensPerStep = 0;
+    let observedInputTokens = 0;
+    let cumulativeInputTokensSaved = 0;
+    let lastTime = Date.now();
+
+    const estimateReplacement = (startSeq: number, expectedType: 'tool/result' | 'user/message'): number => {
+      const limit = Math.min(maxSeq, startSeq + 4);
+      for (let probe = startSeq + 1; probe < limit; probe += 1) {
+        const nextEv = session.eventAt(SessionSeq(probe));
+        if (
+          nextEv &&
+          nextEv.type === expectedType &&
+          typeof nextEv.surfaceOp === 'object' &&
+          nextEv.surfaceOp?.op === 'replace'
+        ) {
+          const msg =
+            typeof session.deriveEventMessage === 'function'
+              ? session.deriveEventMessage(nextEv)
+              : nextEv.data?.message ?? nextEv.data;
+          if (msg && typeof ctx.tokenMeter?.estimateMessage === 'function') {
+            return Number(ctx.tokenMeter.estimateMessage(msg)) || 0;
+          }
+        }
+      }
+      return 0;
+    };
+
+    for (let s = 0; s < maxSeq; s += 1) {
+      const ev = session.eventAt(SessionSeq(s));
+      if (!ev) continue;
+      if (typeof ev.time === 'number' && ev.time > 0) lastTime = ev.time;
+
+      if (ev.type === 'compaction/prune') {
+        const shadowed = Math.max(0, Number(ev.data?.shadowedTokenCount ?? 0));
+        const replacement = estimateReplacement(s, 'tool/result');
+        const direct = Math.max(0, shadowed - replacement);
+        pruneCount += 1;
+        directTokensReduced += direct;
+        activeReducedTokensPerStep += direct;
+      } else if (ev.type === 'compaction/summary') {
+        const shadowed = Math.max(0, Number(ev.data?.shadowedTokenCount ?? 0));
+        const replacement = estimateReplacement(s, 'user/message');
+        const direct = Math.max(0, shadowed - replacement);
+        compactionCount += 1;
+        directTokensReduced += direct;
+        activeReducedTokensPerStep += direct;
+      } else if (ev.type === 'assistant/message') {
+        const usage = ev.data?.usage;
+        const stepInput =
+          Number(usage?.inputTokens ?? 0) +
+          Number(usage?.cacheReadTokens ?? 0) +
+          Number(usage?.cacheWriteTokens ?? 0);
+        if (stepInput > 0) {
+          observedInputTokens += stepInput;
+          if (activeReducedTokensPerStep > 0) {
+            cumulativeInputTokensSaved += activeReducedTokensPerStep;
+          }
+        }
+      }
+    }
+
+    if (compactionCount > 0 || pruneCount > 0 || observedInputTokens > 0) {
+      const measurement = ctx.tokenMeter?.measure?.(session);
+      const pressure = ctx.tokenMeter?.contextPressure?.(session);
+      savings.hydrateSession({
+        sessionId,
+        compactionCount,
+        pruneCount,
+        directTokensReduced,
+        cumulativeInputTokensSaved,
+        observedInputTokens,
+        activeReducedTokensPerStep,
+        currentSurfaceTokens: Number(measurement?.surfaceTokens ?? 0),
+        contextWindow: Number(pressure?.contextWindow ?? 0),
+        updatedAt: lastTime,
+      });
+    }
+  }
 
   function getRuntime(sessionId: string): SessionRuntimeState {
     let state = runtimeBySession.get(sessionId);
@@ -209,6 +301,9 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     const sessionId = String(agent?.session?.id ?? agent?.id ?? '');
     if (!sessionId) return;
     activeAgentsBySessionId.set(sessionId, agent);
+    if (agent?.session) {
+      hydrateSessionFromEvents(agent.session);
+    }
     agent.ctx?.effect?.(() => () => {
       if (activeAgentsBySessionId.get(sessionId) === agent) {
         activeAgentsBySessionId.delete(sessionId);
@@ -343,6 +438,7 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     }
 
     activeAgentsBySessionId.set(sessionId, agent);
+    hydrateSessionFromEvents(agent.session);
     const rt = getRuntime(sessionId);
     const turn = typeof payload.turn === 'number' ? payload.turn : rt.turn;
     const step = typeof payload.step === 'number' ? payload.step : 1;
@@ -465,6 +561,7 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
   ctx.on('session/event', (session: any, event: any) => {
     const sessionId = String(session?.id ?? '');
     if (!sessionId || !event) return;
+    hydrateSessionFromEvents(session);
     const rt = getRuntime(sessionId);
 
     if (event.type === 'assistant/message') {
@@ -784,7 +881,13 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     try {
       const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId : '';
       switch (endpoint) {
-        case 'getSessionStats':
+        case 'getSessionStats': {
+          if (sessionId && !savings.hasSession(sessionId)) {
+            const liveSession =
+              activeAgentsBySessionId.get(sessionId)?.session ??
+              (typeof ctx.sessions?.get === 'function' ? ctx.sessions.get(sessionId) : undefined);
+            if (liveSession) hydrateSessionFromEvents(liveSession);
+          }
           return {
             ok: true,
             value: {
@@ -795,6 +898,7 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
               algorithm: { name: algorithm.name, version: algorithm.version },
             },
           };
+        }
         case 'getGlobalStats':
           return {
             ok: true,

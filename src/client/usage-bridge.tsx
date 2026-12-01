@@ -229,6 +229,9 @@ export function UsageDialogBridge({
   t,
 }: UsageDialogBridgeProps) {
   const markerRef = useRef<HTMLSpanElement | null>(null);
+  const latestRef = useRef({ sessionId, session, enabled, t });
+  const syncTriggerRef = useRef<(() => void) | null>(null);
+  latestRef.current = { sessionId, session, enabled, t };
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
@@ -314,15 +317,16 @@ export function UsageDialogBridge({
       if (disposed || syncing) return;
       syncing = true;
       try {
+        const current = latestRef.current;
         const dock = getDock();
-        const trigger = enabled && Boolean(sessionId) ? getOpenUsageTrigger() : null;
+        const trigger = current.enabled && Boolean(current.sessionId) ? getOpenUsageTrigger() : null;
         const open = Boolean(trigger);
         syncUsageSavingsDialog({
-          sessionId,
-          session,
-          enabled,
+          sessionId: current.sessionId,
+          session: current.session,
+          enabled: current.enabled,
           isOpen: open,
-          t,
+          t: current.t,
           doc: document,
         });
 
@@ -351,6 +355,8 @@ export function UsageDialogBridge({
       }
     };
 
+    syncTriggerRef.current = syncNow;
+
     const dock = getDock();
     if (dock) {
       dockObserver.observe(dock, {
@@ -368,6 +374,9 @@ export function UsageDialogBridge({
 
     return () => {
       disposed = true;
+      if (syncTriggerRef.current === syncNow) {
+        syncTriggerRef.current = null;
+      }
       if (rafId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(rafId);
         rafId = null;
@@ -379,9 +388,11 @@ export function UsageDialogBridge({
         document.querySelector(`[${SECTION_ATTR}="${escapeAttrValue(sessionId)}"]`)?.remove();
       }
     };
+  }, [enabled, sessionId]);
+
+  useEffect(() => {
+    syncTriggerRef.current?.();
   }, [
-    enabled,
-    sessionId,
     session?.netTokensSaved,
     session?.directTokensReduced,
     session?.cumulativeInputTokensSaved,

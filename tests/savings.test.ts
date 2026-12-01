@@ -63,7 +63,7 @@ describe('SavingsTracker', () => {
       await tracker.flush();
       tracker.close();
 
-      // Reload from disk into a fresh tracker
+      // Reload from disk into a fresh tracker (both global AND per-session stats persist!)
       const reloaded = new SavingsTracker(dir);
       await reloaded.load();
       const global = reloaded.getGlobalSummary();
@@ -71,6 +71,15 @@ describe('SavingsTracker', () => {
       expect(global.totalCompactions).toBe(1);
       expect(global.totalPrunes).toBe(1);
       expect(global.totalNetTokensSaved).toBe(15500 - 800);
+
+      const reloadedSess = reloaded.getSessionSnapshot('sess-1');
+      expect(reloadedSess.compactionCount).toBe(1);
+      expect(reloadedSess.pruneCount).toBe(1);
+      expect(reloadedSess.directTokensReduced).toBe(6500);
+      expect(reloadedSess.netTokensSaved).toBe(15500 - 800);
+      // Continued steps after restart keep accruing compounded savings
+      reloaded.recordModelStepCompleted('sess-1', 2000, 2000, 128000);
+      expect(reloaded.getSessionSnapshot('sess-1').cumulativeInputTokensSaved).toBe(9000 + 6500 + 6500);
       reloaded.close();
     } finally {
       await fs.rm(dir, { recursive: true, force: true });

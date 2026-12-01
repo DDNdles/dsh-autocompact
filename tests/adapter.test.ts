@@ -31,16 +31,31 @@ function createFakeSession() {
     requestHeader() {
       return { config: { provider: 'mock', model: 'mock-model' }, tools: [] };
     },
-    append(type: string, data: any, opts?: { surfaceOp?: { op: 'replace'; startSeq: number; endSeq: number } }) {
+    append(
+      type: string,
+      data: any,
+      opts?: {
+        surfaceOp?: 'append' | { op: 'replace'; startSeq: number; endSeq: number };
+        sourceEventSeqs?: number[];
+      },
+    ) {
       const seq = events.length;
-      const ev = { seq, type, data, time: Date.now() };
+      const isSurfaceType = ['system/message', 'user/message', 'assistant/message', 'tool/result'].includes(type);
+      const ev: any = {
+        seq,
+        type,
+        data,
+        time: Date.now(),
+        ...(opts?.surfaceOp ? { surfaceOp: opts.surfaceOp } : isSurfaceType ? { surfaceOp: 'append' } : {}),
+        ...(opts?.sourceEventSeqs ? { sourceEventSeqs: opts.sourceEventSeqs } : {}),
+      };
       events.push(ev);
-      if (opts?.surfaceOp?.op === 'replace') {
+      if (typeof opts?.surfaceOp === 'object' && opts.surfaceOp?.op === 'replace') {
         const startIdx = surfaceNodes.indexOf(opts.surfaceOp.startSeq);
         const endIdx = surfaceNodes.indexOf(opts.surfaceOp.endSeq);
         surfaceNodes = [...surfaceNodes.slice(0, startIdx), seq, ...surfaceNodes.slice(endIdx + 1)];
         replaceGeneration += 1;
-      } else if (['system/message', 'user/message', 'assistant/message', 'tool/result'].includes(type)) {
+      } else if (isSurfaceType) {
         surfaceNodes = [...surfaceNodes, seq];
       }
       return ev;
@@ -67,13 +82,17 @@ function createFakeSession() {
       ],
     },
   });
-  session.append('tool/result', {
-    message: {
-      role: 'tool',
-      content: [{ type: 'text', text: 'LOG LINE\n'.repeat(600) }],
-      source: { callId: 'c1', toolName: 'read_logs' },
+  session.append(
+    'tool/result',
+    {
+      message: {
+        role: 'tool',
+        content: [{ type: 'text', text: 'LOG LINE\n'.repeat(600) }],
+        source: { callId: 'c1', toolName: 'read_logs' },
+      },
     },
-  });
+    { surfaceOp: 'append', sourceEventSeqs: [3] },
+  );
   session.append('assistant/message', {
     message: {
       role: 'assistant',

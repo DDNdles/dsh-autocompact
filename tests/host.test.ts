@@ -169,4 +169,67 @@ describe('dsh-autocompact host plugin', () => {
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('hydrates historical compaction and prune savings when resuming a pre-compacted session', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dac-host-hydrate-'));
+    const host = createMockHostContext();
+    try {
+      await apply(host.ctx, { dataDir: dir });
+
+      const events: any[] = [
+        { seq: 0, type: 'compaction/prune', time: 1000, data: { shadowedTokenCount: 4000 } },
+        {
+          seq: 1,
+          type: 'tool/result',
+          time: 1001,
+          surfaceOp: { op: 'replace', startSeq: 0, endSeq: 0 },
+          data: { message: { role: 'tool', content: [{ type: 'text', text: '[pruned 100 noisy lines]' }] } },
+        },
+        {
+          seq: 2,
+          type: 'assistant/message',
+          time: 1002,
+          data: { usage: { inputTokens: 1000, cacheReadTokens: 9000, cacheWriteTokens: 0 } },
+        },
+        { seq: 3, type: 'compaction/summary', time: 2000, data: { shadowedTokenCount: 50000 } },
+        {
+          seq: 4,
+          type: 'user/message',
+          time: 2001,
+          surfaceOp: { op: 'replace', startSeq: 0, endSeq: 2 },
+          data: { role: 'user', content: [{ type: 'text', text: 'Short checkpoint summary.' }] },
+        },
+        {
+          seq: 5,
+          type: 'assistant/message',
+          time: 2002,
+          data: { usage: { inputTokens: 2000, cacheReadTokens: 8000, cacheWriteTokens: 0 } },
+        },
+      ];
+      const resumedSession: any = {
+        id: 'sess-resumed',
+        seq: events.length,
+        surface: { nodes: [4] },
+        eventAt: (seq: number) => events[seq],
+        deriveEventMessage: (ev: any) => ev.data?.message ?? ev.data,
+      };
+
+      for (const listener of host.listeners.get('agent/created') ?? []) {
+        listener({ agent: { session: resumedSession } });
+      }
+
+      const rpc = host.getRpcHandler();
+      const statsRes = await rpc('getSessionStats', { sessionId: 'sess-resumed' }, new AbortController().signal);
+      expect(statsRes.ok).toBe(true);
+      expect(statsRes.value.session.pruneCount).toBe(1);
+      expect(statsRes.value.session.compactionCount).toBe(1);
+      expect(statsRes.value.session.directTokensReduced).toBeGreaterThan(50000);
+      expect(statsRes.value.session.cumulativeInputTokensSaved).toBeGreaterThan(50000);
+      expect(statsRes.value.session.observedInputTokens).toBe(20000);
+      expect(statsRes.value.session.netTokensSaved).toBeGreaterThan(50000);
+    } finally {
+      host.dispose();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
 });

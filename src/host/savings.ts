@@ -70,10 +70,26 @@ interface InternalSessionState {
 }
 
 const MAX_RECENT_EVENTS = 30;
+const MAX_PERSISTED_SESSIONS = 200;
+
+export interface HydratedSessionInput {
+  sessionId: string;
+  compactionCount: number;
+  pruneCount: number;
+  directTokensReduced: number;
+  cumulativeInputTokensSaved: number;
+  auxTokensSpent?: number;
+  observedInputTokens: number;
+  activeReducedTokensPerStep: number;
+  currentSurfaceTokens?: number;
+  contextWindow?: number;
+  updatedAt?: number;
+}
 
 export class SavingsTracker {
   private readonly sessions = new Map<string, InternalSessionState>();
   private readonly globalFilePath: string;
+  private readonly sessionsFilePath: string;
   private readonly knownSessionIds = new Set<string>();
   private globalTotals: GlobalSavingsSummary = {
     totalSessions: 0,
@@ -91,10 +107,15 @@ export class SavingsTracker {
 
   constructor(dataDir: string) {
     this.globalFilePath = path.join(dataDir, 'stats.json');
+    this.sessionsFilePath = path.join(dataDir, 'sessions.json');
   }
 
   getCursor(): number {
     return this.cursor;
+  }
+
+  hasSession(sessionId: string): boolean {
+    return Boolean(sessionId && this.sessions.has(sessionId));
   }
 
   async load(): Promise<void> {
@@ -116,6 +137,65 @@ export class SavingsTracker {
     } catch (error: any) {
       if (error?.code !== 'ENOENT') throw error;
     }
+
+    try {
+      const rawSessions = await fs.readFile(this.sessionsFilePath, 'utf8');
+      const parsedSessions = JSON.parse(rawSessions);
+      const list: unknown[] = Array.isArray(parsedSessions)
+        ? parsedSessions
+        : parsedSessions && typeof parsedSessions === 'object' && Array.isArray(parsedSessions.sessions)
+          ? parsedSessions.sessions
+          : [];
+      for (const item of list) {
+        if (!item || typeof item !== 'object') continue;
+        const rec = item as Record<string, unknown>;
+        const sid = typeof rec.sessionId === 'string' ? rec.sessionId : '';
+        if (!sid) continue;
+        const direct = Math.max(0, Number(rec.directTokensReduced) || 0);
+        const active = Math.max(0, Number(rec.activeReducedTokensPerStep ?? direct) || 0);
+        this.sessions.set(sid, {
+          sessionId: sid,
+          compactionCount: Math.max(0, Number(rec.compactionCount) || 0),
+          pruneCount: Math.max(0, Number(rec.pruneCount) || 0),
+          directTokensReduced: direct,
+          cumulativeInputTokensSaved: Math.max(0, Number(rec.cumulativeInputTokensSaved) || 0),
+          auxTokensSpent: Math.max(0, Number(rec.auxTokensSpent) || 0),
+          observedInputTokens: Math.max(0, Number(rec.observedInputTokens) || 0),
+          currentSurfaceTokens: Math.max(0, Number(rec.currentSurfaceTokens) || 0),
+          contextWindow: Math.max(0, Number(rec.contextWindow) || 0),
+          memorySummaryPreview: typeof rec.memorySummaryPreview === 'string' ? rec.memorySummaryPreview : '',
+          events: Array.isArray(rec.events) ? (rec.events as CompactionRecord[]).slice(0, MAX_RECENT_EVENTS) : [],
+          activeReducedTokensPerStep: active,
+          updatedAt: Number(rec.updatedAt) || Date.now(),
+        });
+        this.knownSessionIds.add(sid);
+      }
+    } catch (error: any) {
+      if (error?.code !== 'ENOENT') throw error;
+    }
+  }
+
+  hydrateSession(input: HydratedSessionInput): void {
+    if (!input.sessionId || this.sessions.has(input.sessionId)) return;
+    const direct = Math.max(0, Math.round(input.directTokensReduced));
+    const active = Math.max(0, Math.round(input.activeReducedTokensPerStep));
+    this.sessions.set(input.sessionId, {
+      sessionId: input.sessionId,
+      compactionCount: Math.max(0, Math.round(input.compactionCount)),
+      pruneCount: Math.max(0, Math.round(input.pruneCount)),
+      directTokensReduced: direct,
+      cumulativeInputTokensSaved: Math.max(0, Math.round(input.cumulativeInputTokensSaved)),
+      auxTokensSpent: Math.max(0, Math.round(input.auxTokensSpent ?? 0)),
+      observedInputTokens: Math.max(0, Math.round(input.observedInputTokens)),
+      currentSurfaceTokens: Math.max(0, Math.round(input.currentSurfaceTokens ?? 0)),
+      contextWindow: Math.max(0, Math.round(input.contextWindow ?? 0)),
+      memorySummaryPreview: '',
+      events: [],
+      activeReducedTokensPerStep: active,
+      updatedAt: input.updatedAt ?? Date.now(),
+    });
+    this.knownSessionIds.add(input.sessionId);
+    this.bump();
   }
 
   async flush(): Promise<void> {
@@ -124,9 +204,25 @@ export class SavingsTracker {
       this.persistTimer = undefined;
     }
     await fs.mkdir(path.dirname(this.globalFilePath), { recursive: true });
-    const tmp = `${this.globalFilePath}.tmp-${process.pid}-${Date.now()}`;
-    await fs.writeFile(tmp, `${JSON.stringify(this.globalTotals, null, 2)}\n`, 'utf8');
-    await fs.rename(tmp, this.globalFilePath);
+    const suffix = `${process.pid}-${Date.now()}`;
+    const tmpGlobal = `${this.globalFilePath}.tmp-${suffix}`;
+    await fs.writeFile(tmpGlobal, `${JSON.stringify(this.globalTotals, null, 2)}\n`, 'utf8');
+    await fs.rename(tmpGlobal, this.globalFilePath);
+
+    const persistedSessions = [...this.sessions.values()]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, MAX_PERSISTED_SESSIONS)
+      .map((s) => ({
+        ...s,
+        events: s.events.slice(0, MAX_RECENT_EVENTS),
+      }));
+    const tmpSessions = `${this.sessionsFilePath}.tmp-${suffix}`;
+    await fs.writeFile(
+      tmpSessions,
+      `${JSON.stringify({ version: 1, sessions: persistedSessions }, null, 2)}\n`,
+      'utf8',
+    );
+    await fs.rename(tmpSessions, this.sessionsFilePath);
   }
 
   close(): void {
