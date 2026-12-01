@@ -1,18 +1,19 @@
 {
   "meta": {
     "title": "Compactage automatique",
-    "description": "Compacte automatiquement le contexte redondant et les sorties d'outils bruyantes, maintient une mémoire structurée et affiche les tokens économisés",
+    "description": "Compacte automatiquement le contexte redondant et les sorties d'outils bruyantes, maintient une mémoire structurée et intègre les tokens économisés dans Utilisation des tokens",
     "detail": "docs/DETAIL.md"
   },
   "loading": "Chargement…",
   "tab": {
     "title": "Économies de tokens"
   },
-  "pill": {
-    "saved": "{tokens} tok économisés",
-    "ready": "Compactage prêt",
-    "actions": "{count} ops",
-    "tooltip": "Session nette économisée : {session} tokens (direct -{direct}, aux {aux}) · Total : {lifetime} tokens"
+  "usage": {
+    "saved": "Économisé par compactage",
+    "breakdown": "Direct / Cumulé",
+    "actions": "Compact. / Élagages",
+    "lifetime": "Total économisé",
+    "openDetail": "Voir économies & mémoire ↗"
   },
   "panel": {
     "title": "Compactage & Mémoire",
@@ -61,7 +62,7 @@
       "balanced": "Équilibré",
       "aggressive": "Agressif"
     },
-    "showPill": "Afficher la pilule d'économie dans la barre de saisie",
+    "showPill": "Afficher les économies dans Utilisation des tokens",
     "taskBoundary": "Compactage au changement de tâche",
     "modelTool": "Autoriser l'outil de compactage du modèle",
     "toolPruning": "Élagage intelligent des sorties d'outils",

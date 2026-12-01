@@ -1,18 +1,19 @@
 {
   "meta": {
     "title": "Compactação Automática",
-    "description": "Compacta contexto redundante e saídas extensas de ferramentas, mantém memória estruturada e exibe tokens economizados em tempo real",
+    "description": "Compacta contexto redundante e saídas extensas de ferramentas, mantém memória estruturada e integra tokens economizados em Uso de tokens",
     "detail": "docs/DETAIL.md"
   },
   "loading": "Carregando…",
   "tab": {
     "title": "Economia de Tokens"
   },
-  "pill": {
-    "saved": "{tokens} tok economizados",
-    "ready": "Compactação pronta",
-    "actions": "{count} ops",
-    "tooltip": "Economia líquida na sessão: {session} tokens (direto -{direct}, aux {aux}) · Total: {lifetime} tokens"
+  "usage": {
+    "saved": "Economizado na compactação",
+    "breakdown": "Direto / Composto",
+    "actions": "Compact. / Podas",
+    "lifetime": "Total economizado",
+    "openDetail": "Ver economia e memória ↗"
   },
   "panel": {
     "title": "Compactação e Memória",
@@ -61,7 +62,7 @@
       "balanced": "Equilibrada",
       "aggressive": "Agressiva"
     },
-    "showPill": "Mostrar pílula de economia na barra de entrada",
+    "showPill": "Mostrar economia em Uso de tokens",
     "taskBoundary": "Compactar ao iniciar nova tarefa",
     "modelTool": "Permitir ferramenta de compactação do modelo",
     "toolPruning": "Poda inteligente de saídas de ferramentas",

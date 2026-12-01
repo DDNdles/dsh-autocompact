@@ -10,9 +10,9 @@ import ru from '../../locale/ru.json' with { type: 'json' };
 import zh from '../../locale/zh.json' with { type: 'json' };
 import { flattenDictionary } from './locale.js';
 import { SavingsPanel } from './panel.js';
-import { SavingsPill } from './pill.js';
 import { rpc } from './rpc.js';
 import { AutocompactSettingsSection } from './settings.js';
+import { UsageDialogBridge } from './usage-bridge.js';
 
 export { RemoteCallError, rpc } from './rpc.js';
 
@@ -171,15 +171,16 @@ function openSavingsSidebar(ctx: any, sessionId: string) {
   }
 }
 
-function DockPillContainer(props: any) {
+function ComposerUsageBridgeContainer(props: any) {
   const sessionId = typeof props.sessionId === 'string' ? props.sessionId : '';
   const { value } = useAutocompactStats(props.ctx, sessionId);
-  const showPill = value?.settings?.showSavingsPill !== false && value?.settings?.enabled !== false;
+  const showInUsage = value?.settings?.showSavingsPill !== false && value?.settings?.enabled !== false;
   return (
-    <SavingsPill
+    <UsageDialogBridge
+      sessionId={sessionId}
       session={value?.session}
       global={value?.global}
-      enabled={showPill}
+      enabled={showInUsage}
       t={props.t}
       onOpenPanel={() => openSavingsSidebar(props.ctx, sessionId)}
     />
@@ -252,15 +253,15 @@ const CSS = `
 .dac button:focus-visible,.dac input:focus-visible{outline:2px solid var(--dac-accent);outline-offset:2px}
 .dac-num{font-variant-numeric:tabular-nums}
 .dac-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
-.dac-dock{display:inline-flex;align-items:center;gap:6px;margin:2px 4px}
-.dac-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;border:.5px solid var(--dac-border);background:var(--dac-card-bg);color:var(--dac-text-subtle);font-size:11.5px;line-height:16px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-.dac-pill:hover{background:var(--dac-surface-hover);color:var(--dac-text);border-color:var(--dac-accent)}
-.dac-pill[data-active=true]{border-color:color-mix(in srgb,var(--dac-success) 45%,var(--dac-border));color:var(--dac-text)}
-.dac-pill-icon{color:var(--dac-accent);flex:none}
-.dac-pill[data-active=true] .dac-pill-icon{color:var(--dac-success)}
-.dac-pill-label{font-weight:500;font-variant-numeric:tabular-nums}
-.dac-pill-badge{padding:0 5px;border-radius:9999px;font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--dac-success) 14%,transparent);color:var(--dac-success);font-variant-numeric:tabular-nums}
-.dac-pill-meta{font-size:10.5px;color:var(--dac-text-subtlest)}
+.dac-usage-section{margin-top:10px}
+.dac-usage-rule{border-top:.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));margin-bottom:10px}
+.dac-usage-details{color:var(--dsw-alias-label-tertiary,#71717a);display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:6px 16px;margin:0;font-size:12px;line-height:18px}
+.dac-usage-details dt,.dac-usage-details dd{min-width:0;margin:0}
+.dac-usage-details dd{color:var(--dsw-alias-label-secondary,#52525b);font-variant-numeric:tabular-nums;text-align:right}
+.dac-usage-details dd.dac-usage-saved{color:var(--dsw-alias-state-success-primary,#16a34a);font-weight:500}
+.dac-usage-footer{margin-top:8px;display:flex;justify-content:flex-end}
+.dac-usage-link{border:0;background:transparent;padding:0;font:inherit;font-size:11.5px;line-height:16px;color:var(--dsw-alias-state-business-primary,#1f5fc9);cursor:pointer}
+.dac-usage-link:hover{text-decoration:underline}
 .dac-panel{height:100%;overflow:auto;box-sizing:border-box;padding:14px 16px 24px;display:flex;flex-direction:column;gap:14px;background:var(--dac-bg)}
 .dac-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dac-panel-title{display:flex;align-items:center;gap:8px;min-width:0}
@@ -371,15 +372,15 @@ export function apply(ctx: any) {
     return () => style.remove();
   }, 'dsh-autocompact: styles');
 
-  // Conversation dock pill showing live saved tokens
+  // Headless bridge injecting saved tokens directly into DSH's native Token Usage dialog
   ctx.effect(
     () =>
-      ctx.slots.inject('conversation.input.dock', () =>
+      ctx.slots.inject('conversation.composer.dock', () =>
         ctx.slots.register(
           {
-            name: 'conversation.input.dock',
-            id: 'dsh-autocompact-pill',
-            order: 12,
+            name: 'conversation.composer.dock',
+            id: 'dsh-autocompact-usage-bridge',
+            order: 2,
             locale: NS,
             inject: (sessionId?: unknown) => ({
               ctx,
@@ -387,10 +388,10 @@ export function apply(ctx: any) {
               ...(typeof sessionId === 'string' && sessionId ? { sessionId } : {}),
             }),
           },
-          DockPillContainer,
+          ComposerUsageBridgeContainer,
         ),
       ),
-    'dsh-autocompact: input dock pill',
+    'dsh-autocompact: token usage dialog bridge',
   );
 
   // Right-sidebar detailed token savings & memory tab

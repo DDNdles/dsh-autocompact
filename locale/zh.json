@@ -1,18 +1,19 @@
 {
   "meta": {
     "title": "自动上下文压缩",
-    "description": "自动裁剪冗余对话上下文与噪声工具输出，维护跨纪元结构化记忆账本，并实时展示节省的 Token 数量",
+    "description": "自动裁剪冗余对话上下文与噪声工具输出，维护跨纪元结构化记忆账本，并将省流统计融入 Token 用量详情",
     "detail": "docs/DETAIL.zh.md"
   },
   "loading": "加载中…",
   "tab": {
     "title": "省流与记忆"
   },
-  "pill": {
-    "saved": "已省 {tokens} tok",
-    "ready": "自动压缩已就绪",
-    "actions": "{count} 次优化",
-    "tooltip": "本会话净省 {session} tokens（直减 {direct}，辅助 {aux}）· 累计共省 {lifetime} tokens"
+  "usage": {
+    "saved": "自动压缩已省",
+    "breakdown": "直减 / 复利省",
+    "actions": "压缩 / 剪枝",
+    "lifetime": "历史累计已省",
+    "openDetail": "查看省流与记忆详情 ↗"
   },
   "panel": {
     "title": "上下文压缩与省流",
@@ -61,7 +62,7 @@
       "balanced": "均衡",
       "aggressive": "激进"
     },
-    "showPill": "在对话底部展示省流胶囊",
+    "showPill": "在 Token 用量中展示省流",
     "taskBoundary": "新任务边界自动压缩",
     "modelTool": "允许模型主动调用压缩工具",
     "toolPruning": "工具输出智能剪枝",

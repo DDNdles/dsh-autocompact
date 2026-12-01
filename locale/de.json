@@ -1,18 +1,19 @@
 {
   "meta": {
     "title": "Auto-Kompaktierung",
-    "description": "Kürzt redundanten Kontext und Tool-Ausgaben automatisch, pflegt ein strukturiertes Gedächtnis und zeigt eingesparte Tokens live an",
+    "description": "Kürzt redundanten Kontext und Tool-Ausgaben automatisch, pflegt ein strukturiertes Gedächtnis und integriert eingesparte Tokens in die Token-Nutzung",
     "detail": "docs/DETAIL.md"
   },
   "loading": "Wird geladen…",
   "tab": {
     "title": "Token-Ersparnis"
   },
-  "pill": {
-    "saved": "{tokens} tok gespart",
-    "ready": "Auto-Kompaktierung bereit",
-    "actions": "{count} Ops",
-    "tooltip": "Sitzung netto gespart: {session} Tokens (direkt -{direct}, Hilfs {aux}) · Gesamt: {lifetime} Tokens"
+  "usage": {
+    "saved": "Durch Auto-Kompaktierung gespart",
+    "breakdown": "Direkt / Kumuliert",
+    "actions": "Kompakt. / Kürzungen",
+    "lifetime": "Gesamt gespart",
+    "openDetail": "Details zu Ersparnis & Speicher ↗"
   },
   "panel": {
     "title": "Auto-Kompaktierung & Speicher",
@@ -61,7 +62,7 @@
       "balanced": "Ausgewogen",
       "aggressive": "Aggressiv"
     },
-    "showPill": "Ersparnis-Pill im Eingabedock anzeigen",
+    "showPill": "Ersparnis in Token-Nutzung anzeigen",
     "taskBoundary": "Kompaktierung bei Aufgabenwechsel",
     "modelTool": "Modell-Kompaktierungswerkzeug erlauben",
     "toolPruning": "Intelligente Tool-Ausgaben-Kürzung",

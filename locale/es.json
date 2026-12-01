@@ -1,18 +1,19 @@
 {
   "meta": {
     "title": "Autocompactación",
-    "description": "Compacta el contexto redundante y las salidas ruidosas de herramientas, mantiene memoria estructurada y muestra los tokens ahorrados en vivo",
+    "description": "Compacta el contexto redundante y las salidas ruidosas de herramientas, mantiene memoria estructurada e integra los tokens ahorrados en Uso de tokens",
     "detail": "docs/DETAIL.md"
   },
   "loading": "Cargando…",
   "tab": {
     "title": "Ahorro de tokens"
   },
-  "pill": {
-    "saved": "{tokens} tok ahorrados",
-    "ready": "Autocompactación lista",
-    "actions": "{count} ops",
-    "tooltip": "Ahorro neto de sesión: {session} tokens (directo -{direct}, aux {aux}) · Acumulado: {lifetime} tokens"
+  "usage": {
+    "saved": "Ahorrado por autocompactación",
+    "breakdown": "Directo / Compuesto",
+    "actions": "Compact. / Podas",
+    "lifetime": "Total ahorrado",
+    "openDetail": "Ver ahorro y memoria ↗"
   },
   "panel": {
     "title": "Autocompactación y Memoria",
@@ -61,7 +62,7 @@
       "balanced": "Equilibrada",
       "aggressive": "Agresiva"
     },
-    "showPill": "Mostrar píldora de ahorro en la barra de entrada",
+    "showPill": "Mostrar ahorro en Uso de tokens",
     "taskBoundary": "Compactar al cambiar de tarea",
     "modelTool": "Permitir herramienta de compactación del modelo",
     "toolPruning": "Poda inteligente de salidas de herramientas",

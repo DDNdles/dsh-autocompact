@@ -1,18 +1,19 @@
 {
   "meta": {
     "title": "Auto Compact",
-    "description": "Automatically prune noisy tool output, compact conversation epochs with a structured memory ledger, and display live net token savings",
+    "description": "Automatically prune noisy tool output, compact conversation epochs with a structured memory ledger, and integrate saved tokens into Token Usage",
     "detail": "docs/DETAIL.md"
   },
   "loading": "Loading…",
   "tab": {
     "title": "Token Savings"
   },
-  "pill": {
-    "saved": "Saved {tokens} tok",
-    "ready": "Auto-Compact Ready",
-    "actions": "{count} ops",
-    "tooltip": "Session net saved: {session} tokens (direct -{direct}, aux {aux}) · Lifetime saved: {lifetime} tokens"
+  "usage": {
+    "saved": "Auto-compact saved",
+    "breakdown": "Direct / Compounded",
+    "actions": "Compactions / Prunes",
+    "lifetime": "Lifetime saved",
+    "openDetail": "Open savings & memory ↗"
   },
   "panel": {
     "title": "Auto-Compact & Memory",
@@ -61,7 +62,7 @@
       "balanced": "Balanced",
       "aggressive": "Aggressive"
     },
-    "showPill": "Show savings pill in conversation dock",
+    "showPill": "Show savings in Token Usage",
     "taskBoundary": "Task-boundary compaction",
     "modelTool": "Model-initiated compact tool",
     "toolPruning": "Smart tool-output pruning",

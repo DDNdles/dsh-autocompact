@@ -1,42 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" fill="none">
   <rect width="640" height="300" rx="14" fill="#F5F6FC" />
-  <!-- Left main conversation card -->
-  <rect x="20" y="20" width="360" height="202" rx="12" fill="#FFFFFF" stroke="#E2E8F8" />
-  <rect x="34" y="34" width="10" height="10" rx="5" fill="#16A34A" fill-opacity="0.2" />
-  <circle cx="39" cy="39" r="3" fill="#16A34A" />
-  <text x="52" y="43" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="12" font-weight="600" fill="#0F172A">Epoch Compaction &amp; Memory Ledger</text>
-  <text x="364" y="43" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="600" fill="#16A34A">-82.4% tok</text>
-  <line x1="34" y1="56" x2="366" y2="56" stroke="#EEF2FA" />
+  <!-- Left: Native Token Usage popover with integrated Auto-Compact savings -->
+  <rect x="20" y="20" width="360" height="222" rx="12" fill="#FFFFFF" stroke="#E2E8F8" />
+  <g transform="translate(36,34)">
+    <ellipse cx="7" cy="4" rx="5.5" ry="2.2" stroke="#0F172A" stroke-width="1.3"/>
+    <path d="M1.5 4v7.5c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2V4" stroke="#0F172A" stroke-width="1.3"/>
+    <path d="M1.5 7.8c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2" stroke="#0F172A" stroke-width="1.3"/>
+  </g>
+  <text x="56" y="45" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="12" font-weight="600" fill="#0F172A">Token Usage</text>
+  <text x="364" y="45" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="600" fill="#0F172A">1,359,306 tok</text>
+  <line x1="36" y1="58" x2="364" y2="58" stroke="#E8EDF7" />
 
-  <line x1="44" y1="76" x2="44" y2="192" stroke="#CBD5E1" stroke-width="1.6" />
+  <text x="36" y="78" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11" fill="#64748B">Cache hit</text>
+  <text x="364" y="78" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#334155">73%</text>
+  <text x="36" y="98" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11" fill="#64748B">Uncached input</text>
+  <text x="364" y="98" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#334155">366,656 tok</text>
+  <text x="36" y="118" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11" fill="#64748B">Cache read</text>
+  <text x="364" y="118" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#334155">971,072 tok</text>
+  <text x="36" y="138" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11" fill="#64748B">Output</text>
+  <text x="364" y="138" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#334155">21,578 tok</text>
 
-  <circle cx="44" cy="76" r="6" fill="#3A7BE0" fill-opacity="0.16" />
-  <circle cx="44" cy="76" r="3.4" fill="#3A7BE0" />
-  <text x="60" y="80" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11.5" font-weight="500" fill="#1E293B">Instant Tool-Output Pruning</text>
-  <rect x="274" y="67" width="90" height="18" rx="9" fill="#EFF6FF" stroke="#BFDBFE" />
-  <text x="319" y="79" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="600" fill="#1D4ED8">18.4k → 1.4k</text>
+  <line x1="36" y1="152" x2="364" y2="152" stroke="#E8EDF7" />
+  <text x="36" y="172" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11" fill="#64748B">Auto-compact saved</text>
+  <text x="364" y="172" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="600" fill="#16A34A">162,161 tok (-84%)</text>
+  <text x="36" y="192" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11" fill="#64748B">Direct / Compounded</text>
+  <text x="364" y="192" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#334155">48,500 / 113,661 tok</text>
+  <text x="36" y="212" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11" fill="#64748B">Lifetime saved</text>
+  <text x="364" y="212" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#334155">1,420,000 tok</text>
+  <text x="364" y="232" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="500" fill="#1F5FC9">Open savings &amp; memory ↗</text>
 
-  <circle cx="44" cy="126" r="6" fill="#16A34A" fill-opacity="0.18" />
-  <circle cx="44" cy="126" r="3.4" fill="#16A34A" />
-  <text x="60" y="130" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11.5" font-weight="500" fill="#1E293B">Task-Boundary Span Folding</text>
-  <rect x="274" y="117" width="90" height="18" rx="9" fill="#ECFDF5" stroke="#A7F3D0" />
-  <text x="319" y="129" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="600" fill="#047857">-42.6k tok</text>
-
-  <circle cx="44" cy="176" r="6" fill="#6366F1" fill-opacity="0.18" />
-  <circle cx="44" cy="176" r="3.4" fill="#6366F1" />
-  <text x="60" y="180" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="11.5" font-weight="500" fill="#1E293B">Correction-Aware Memory</text>
-  <rect x="274" y="167" width="90" height="18" rx="9" fill="#EEF2FF" stroke="#C7D2FE" />
-  <text x="319" y="179" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="600" fill="#4338CA">100% Recall</text>
-
-  <!-- Composer dock pill -->
-  <rect x="20" y="232" width="360" height="48" rx="11" fill="#FFFFFF" stroke="#D8E2FA" />
-  <rect x="34" y="244" width="212" height="24" rx="12" fill="#ECFDF5" stroke="#86EFAC" />
-  <circle cx="48" cy="256" r="3.5" fill="#16A34A" />
-  <text x="58" y="260" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="10.5" font-weight="600" fill="#065F46">Saved 162.2k tok</text>
-  <rect x="160" y="248" width="38" height="16" rx="8" fill="#16A34A" fill-opacity="0.15" />
-  <text x="179" y="259" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="700" fill="#15803D">-84%</text>
-  <text x="206" y="259.5" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#64748B">6 ops</text>
-  <text x="364" y="260" text-anchor="end" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="10" fill="#64748B">Composer Dock Pill</text>
+  <rect x="20" y="250" width="360" height="30" rx="8" fill="#FFFFFF" stroke="#E2E8F8" />
+  <text x="36" y="269" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#64748B">4 turns 20 steps · 174 tok/s</text>
+  <rect x="176" y="255" width="136" height="20" rx="5" fill="#F1F5F9" />
+  <text x="244" y="268.5" text-anchor="middle" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="10.5" fill="#334155">1.4M tok · Cache 73%</text>
+  <text x="364" y="269" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="10.5" fill="#64748B">10%</text>
 
   <!-- Right sidebar -->
   <rect x="394" y="20" width="226" height="260" rx="12" fill="#FFFFFF" stroke="#D5DFF8" stroke-width="1.5" />
@@ -56,16 +53,16 @@
   <text x="416" y="155" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700" fill="#0F172A">48.5k</text>
   <rect x="511" y="126" width="95" height="36" rx="7" fill="#F8FAFF" stroke="#E2E8F8" />
   <text x="519" y="140" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="9" fill="#64748B">Compounded</text>
-  <text x="519" y="155" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700" fill="#1D4ED8">113.7k</text>
+  <text x="519" y="155" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700" fill="#1F5FC9">113.7k</text>
 
   <text x="410" y="180" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="10" font-weight="600" fill="#334155">Enhanced Memory Snapshot</text>
   <rect x="408" y="188" width="198" height="44" rx="7" fill="#F8FAFC" stroke="#E2E8F0" />
-  <text x="416" y="203" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#1D4ED8">## Pinned Memory</text>
+  <text x="416" y="203" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#1F5FC9">## Pinned Memory</text>
   <text x="416" y="216" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#334155">- [constraints] retries = 7</text>
   <text x="416" y="227" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#334155">- [files] src/auth/token.ts</text>
 
   <text x="410" y="250" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="9.5" fill="#64748B">Context Pressure</text>
   <text x="606" y="250" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="#334155">14%</text>
   <rect x="408" y="257" width="198" height="6" rx="3" fill="#E2E8F0" />
-  <rect x="408" y="257" width="32" height="6" rx="3" fill="#3A7BE0" />
+  <rect x="408" y="257" width="32" height="6" rx="3" fill="#1F5FC9" />
 </svg>

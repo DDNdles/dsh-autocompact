@@ -1,18 +1,19 @@
 {
   "meta": {
     "title": "自動コンテキスト圧縮",
-    "description": "冗長な会話履歴とツール出力を自動圧縮し、構造化メモリ台帳とリアルタイムのトークン節約量を表示",
+    "description": "冗長な会話履歴とツール出力を自動圧縮し、構造化メモリ台帳とトークン節約量を Token 使用量に統合表示",
     "detail": "docs/DETAIL.md"
   },
   "loading": "読み込み中…",
   "tab": {
     "title": "節約とメモリ"
   },
-  "pill": {
-    "saved": "{tokens} tok 節約",
-    "ready": "自動圧縮 待機中",
-    "actions": "{count} 回最適化",
-    "tooltip": "本セッション純節約 {session} tokens（直接 -{direct}、補助 {aux}）· 累計 {lifetime} tokens"
+  "usage": {
+    "saved": "自動圧縮で節約",
+    "breakdown": "直接 / 累積節約",
+    "actions": "圧縮 / 剪定",
+    "lifetime": "累計節約",
+    "openDetail": "節約とメモリ詳細を開く ↗"
   },
   "panel": {
     "title": "自動圧縮とメモリ",
@@ -61,7 +62,7 @@
       "balanced": "バランス",
       "aggressive": "積極的"
     },
-    "showPill": "入力欄下に節約ピルを表示",
+    "showPill": "トークン使用量に節約量を表示",
     "taskBoundary": "タスク切替時の自動圧縮",
     "modelTool": "モデルからの圧縮ツール呼び出しを許可",
     "toolPruning": "ツール出力のスマート剪定",
