@@ -20,7 +20,6 @@ const NS = 'dsh-autocompact';
 const PLUGIN_ID = 'dsh-autocompact';
 const TAB_ID = 'dsh-autocompact-panel';
 const TAB_KIND = 'dshAutocompactPanel';
-const TAB_ADDRESS = 'dsh-autocompact://panel';
 
 export const inject = ['connection', 'locale', 'slots', 'sidebarRight', 'sidebarRightTabs'];
 
@@ -160,15 +159,9 @@ function useAutocompactStats(ctx: any, sessionId: string) {
 }
 
 function openSavingsSidebar(ctx: any, sessionId: string) {
-  const target = sessionId ? `${TAB_ADDRESS}?session=${encodeURIComponent(sessionId)}` : TAB_ADDRESS;
-  if (typeof ctx?.sidebarRight?.openResource === 'function') {
-    ctx.sidebarRight.openResource(target, {
-      kind: TAB_KIND,
-      preferNewPane: false,
-    });
-  } else if (typeof ctx?.sidebarRight?.openTab === 'function') {
-    ctx.sidebarRight.openTab({ id: TAB_ID, kind: TAB_KIND, params: { sessionId } });
-  }
+  ctx?.sidebarRight?.openTab?.(TAB_KIND, {
+    params: sessionId ? { sessionId } : {},
+  });
 }
 
 function ComposerUsageBridgeContainer(props: any) {
@@ -188,7 +181,14 @@ function ComposerUsageBridgeContainer(props: any) {
 }
 
 function SidebarTabContainer(props: any) {
-  const sessionId = typeof props.sessionId === 'string' ? props.sessionId : '';
+  const tabInfo = typeof props.useTabInfo === 'function' ? props.useTabInfo() : undefined;
+  const paramSessionId = tabInfo?.tab?.navigation?.params?.sessionId;
+  const sessionId =
+    typeof paramSessionId === 'string' && paramSessionId
+      ? paramSessionId
+      : typeof props.sessionId === 'string'
+        ? props.sessionId
+        : '';
   const { value, loading, error, refresh } = useAutocompactStats(props.ctx, sessionId);
 
   const onCompactNow = useCallback(
@@ -400,9 +400,7 @@ export function apply(ctx: any) {
       ctx.sidebarRightTabs.register({
         id: TAB_ID,
         kind: TAB_KIND,
-        patterns: [`${TAB_ADDRESS}**`],
         priority: 'extension',
-        canOpen: (address: string) => typeof address === 'string' && address.startsWith(TAB_ADDRESS),
         title: () => t('tab.title'),
       }),
     'dsh-autocompact: sidebar tab type',
@@ -416,11 +414,7 @@ export function apply(ctx: any) {
             name: 'sidebar.right.pane.tab',
             key: TAB_ID,
             locale: NS,
-            inject: (sessionId?: unknown) => ({
-              ctx,
-              t,
-              ...(typeof sessionId === 'string' && sessionId ? { sessionId } : {}),
-            }),
+            inject: () => ({ ctx, t }),
           },
           SidebarTabContainer,
         ),

@@ -266,7 +266,13 @@ export function UsageDialogBridge({
           enabled,
           isOpen: open,
           t,
-          onOpenPanel: () => openPanelRef.current(),
+          onOpenPanel: () => {
+            openPanelRef.current();
+            const expandedBtn = getDock()?.querySelector<HTMLButtonElement>(
+              '[data-composer-stat="usage"] button[aria-expanded="true"]',
+            );
+            expandedBtn?.click();
+          },
           doc: document,
         });
       } finally {
