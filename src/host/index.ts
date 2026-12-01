@@ -470,7 +470,10 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     if (event.type === 'assistant/message') {
       rt.overflowRetries = 0;
       const usage = event.data?.usage;
-      const observedInput = Number(usage?.inputTokens ?? 0);
+      const observedInput =
+        Number(usage?.inputTokens ?? 0) +
+        Number(usage?.cacheReadTokens ?? 0) +
+        Number(usage?.cacheWriteTokens ?? 0);
       const measurement = ctx.tokenMeter.measure(session);
       const surfaceTokens = Number(measurement?.surfaceTokens ?? 0);
       const pressure = ctx.tokenMeter.contextPressure?.(session);

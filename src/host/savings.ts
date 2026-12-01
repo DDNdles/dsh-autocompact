@@ -293,7 +293,7 @@ export class SavingsTracker {
     if (surfaceTokens > 0) state.currentSurfaceTokens = surfaceTokens;
     if (contextWindow > 0) state.contextWindow = contextWindow;
 
-    if (state.activeReducedTokensPerStep > 0) {
+    if (observedInputTokens > 0 && state.activeReducedTokensPerStep > 0) {
       const savedThisStep = state.activeReducedTokensPerStep;
       state.cumulativeInputTokensSaved += savedThisStep;
       for (const ev of state.events) {

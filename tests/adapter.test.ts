@@ -181,4 +181,41 @@ describe('DSH adapter', () => {
     // Surface should now have [system, checkpoint]
     expect(session.surface.nodes.length).toBe(2);
   });
+
+  it('marks pruned tool outputs as alreadyPruned so they are never double-pruned', async () => {
+    const { session } = createFakeSession();
+    const ctx = createFakeCtx();
+    const agent = { session, options: { provider: 'mock', model: 'mock-model' } };
+
+    const snap1 = await buildConversationSnapshot(ctx, agent, {
+      turn: 2,
+      step: 1,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 1,
+    });
+    const toolNode = snap1.nodes.find((n) => n.kind === 'tool-result');
+    expect(toolNode?.alreadyPruned).toBe(false);
+
+    executeCompactionPlan(ctx, agent, {
+      pruneToolResults: [
+        {
+          seq: toolNode!.seq,
+          replacementText: '[read_logs]\nkey line\n[pruned 580 noisy lines]',
+          reason: 'trim noisy log',
+        },
+      ],
+      compactSpans: [],
+      auxUsage: { calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0 },
+      diagnostics: { trigger: 'tool-prune', rationale: 'test' },
+    });
+
+    const snap2 = await buildConversationSnapshot(ctx, agent, {
+      turn: 2,
+      step: 2,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 1,
+    });
+    const prunedToolNode = snap2.nodes.find((n) => n.kind === 'tool-result');
+    expect(prunedToolNode?.alreadyPruned).toBe(true);
+  });
 });

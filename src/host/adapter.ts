@@ -220,7 +220,10 @@ export async function buildConversationSnapshot(
       ...(isToolError !== undefined ? { isToolError } : {}),
       safeCutBefore,
       safeCutAfter,
-      alreadyPruned: text.includes('[... tool result') || text.includes('[pruned tool result'),
+      alreadyPruned:
+        ev.surfaceOp?.op === 'replace' ||
+        (Array.isArray(ev.sourceEventSeqs) && ev.sourceEventSeqs.length > 0) ||
+        /\[(?:\.\.\.\s*tool result|pruned\s+(?:\d+\s+noisy lines|tool result))/i.test(text),
       timestampMs: typeof ev.time === 'number' ? ev.time : undefined,
     });
   }

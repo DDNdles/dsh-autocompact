@@ -76,4 +76,36 @@ describe('SavingsTracker', () => {
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('ignores zero-token unbilled steps and computes accurate savings rate against full input volume', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dac-savings-rate-'));
+    try {
+      const tracker = new SavingsTracker(dir);
+      tracker.recordReduction({
+        sessionId: 'sess-rate',
+        turn: 1,
+        kind: 'prune',
+        trigger: 'tool-prune',
+        rationale: 'pruned output',
+        shadowedNodes: 1,
+        shadowedTokens: 160000,
+        replacementTokens: 2688,
+        auxUsage: { calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0 },
+      });
+
+      // Unbilled/failed step (0 observed input) must NOT accrue compounded savings
+      tracker.recordModelStepCompleted('sess-rate', 0, 50000, 1000000);
+      expect(tracker.getSessionSnapshot('sess-rate').cumulativeInputTokensSaved).toBe(0);
+
+      // Billed step reporting full input (uncached + cacheRead + cacheWrite)
+      tracker.recordModelStepCompleted('sess-rate', 100000, 50000, 1000000);
+      const snap = tracker.getSessionSnapshot('sess-rate');
+      // 157312 / (100000 + 157312) = 61.1%
+      expect(snap.cumulativeInputTokensSaved).toBe(157312);
+      expect(snap.savingsRatePct).toBeCloseTo(61.1, 1);
+      tracker.close();
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
 });
