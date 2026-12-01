@@ -13,6 +13,7 @@ export interface UsageDialogBridgeProps {
 
 const SECTION_ATTR = 'data-dac-usage-savings';
 const SIG_ATTR = 'data-dac-usage-sig';
+const PINNED_ATTR = 'data-dac-pinned-usage';
 
 function escapeAttrValue(value: string): string {
   if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
@@ -168,6 +169,54 @@ export function syncUsageSavingsDialog({
 }
 
 /**
+ * Pins the native Token Usage dialog to the viewport coordinates of its sticky
+ * trigger pill, avoiding Chromium's CSS Anchor + `position: sticky` scroll drift
+ * where the portaled dialog floats upward as the chat transcript scrolls.
+ */
+export function pinUsageDialogToTrigger(
+  panel: HTMLElement,
+  trigger: Element,
+  viewport?: { width: number; height: number },
+): boolean {
+  const vw = viewport?.width ?? (typeof window !== 'undefined' ? window.innerWidth : 0);
+  const vh = viewport?.height ?? (typeof window !== 'undefined' ? window.innerHeight : 0);
+  if (vw <= 0 || vh <= 0) return false;
+
+  const rect = trigger.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return false;
+
+  const panelRect = panel.getBoundingClientRect();
+  const panelW = panelRect.width || panel.offsetWidth || 300;
+  const bottomPx = Math.max(12, Math.round(vh - rect.top + 8));
+  const maxLeft = Math.max(12, Math.round(vw - panelW - 12));
+  const leftPx = Math.max(12, Math.min(Math.round(rect.left), maxLeft));
+  const maxHeightPx = Math.max(140, Math.round(rect.top - 24));
+
+  const nextBottom = `${bottomPx}px`;
+  const nextLeft = `${leftPx}px`;
+  const nextMaxH = `${maxHeightPx}px`;
+
+  let changed = false;
+  if (panel.getAttribute(PINNED_ATTR) !== 'true') {
+    panel.setAttribute(PINNED_ATTR, 'true');
+    changed = true;
+  }
+  if (panel.style.getPropertyValue('--dac-dialog-bottom') !== nextBottom) {
+    panel.style.setProperty('--dac-dialog-bottom', nextBottom);
+    changed = true;
+  }
+  if (panel.style.getPropertyValue('--dac-dialog-left') !== nextLeft) {
+    panel.style.setProperty('--dac-dialog-left', nextLeft);
+    changed = true;
+  }
+  if (panel.style.getPropertyValue('--dac-dialog-max-h') !== nextMaxH) {
+    panel.style.setProperty('--dac-dialog-max-h', nextMaxH);
+    changed = true;
+  }
+  return changed;
+}
+
+/**
  * Headless composer-dock bridge: renders no pill of its own, and injects
  * auto-compaction token savings directly into DSH's native Token Usage dialog
  * (`dl[data-session-stats-usage="true"]`) as a sibling section so React's own
@@ -188,13 +237,16 @@ export function UsageDialogBridge({
     let syncing = false;
     let rafId: number | null = null;
     let bodyObserving = false;
+    let resizeListening = false;
+    let observedPanel: HTMLElement | null = null;
 
     const getDock = (): Element | null => markerRef.current?.closest('[data-composer-dock="true"]') ?? null;
 
-    const isThisSessionDialogOpen = (): boolean => {
+    const getOpenUsageTrigger = (): Element | null => {
       const dock = getDock();
-      if (!dock) return false;
-      return Boolean(dock.querySelector('[data-composer-stat="usage"] button[aria-expanded="true"]'));
+      if (!dock) return null;
+      const expandedBtn = dock.querySelector('[data-composer-stat="usage"] button[aria-expanded="true"]');
+      return expandedBtn ? expandedBtn.closest('[data-composer-stat="usage"]') ?? expandedBtn : null;
     };
 
     const bodyObserver = new MutationObserver((records) => {
@@ -208,16 +260,53 @@ export function UsageDialogBridge({
       scheduleSync();
     });
 
-    const setBodyObserverActive = (active: boolean) => {
-      if (active === bodyObserving) return;
-      bodyObserving = active;
-      if (active) {
-        bodyObserver.observe(document.body, {
-          childList: true,
-          subtree: true,
-        });
-      } else {
-        bodyObserver.disconnect();
+    const resizeObserver =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(() => {
+            if (syncing || disposed) return;
+            scheduleSync();
+          })
+        : null;
+
+    const onWindowResize = () => {
+      if (syncing || disposed) return;
+      scheduleSync();
+    };
+
+    const setActiveTracking = (active: boolean, panel: HTMLElement | null, dock: Element | null) => {
+      if (active !== bodyObserving) {
+        bodyObserving = active;
+        if (active) {
+          bodyObserver.observe(document.body, {
+            childList: true,
+            subtree: true,
+          });
+        } else {
+          bodyObserver.disconnect();
+        }
+      }
+
+      if (active !== resizeListening && typeof window !== 'undefined') {
+        resizeListening = active;
+        if (active) {
+          window.addEventListener('resize', onWindowResize, { passive: true });
+        } else {
+          window.removeEventListener('resize', onWindowResize);
+        }
+      }
+
+      if (resizeObserver) {
+        if (!active) {
+          if (observedPanel) {
+            resizeObserver.disconnect();
+            observedPanel = null;
+          }
+        } else if (panel && panel !== observedPanel) {
+          resizeObserver.disconnect();
+          observedPanel = panel;
+          resizeObserver.observe(panel);
+          if (dock) resizeObserver.observe(dock);
+        }
       }
     };
 
@@ -225,8 +314,9 @@ export function UsageDialogBridge({
       if (disposed || syncing) return;
       syncing = true;
       try {
-        const open = enabled && Boolean(sessionId) && isThisSessionDialogOpen();
-        setBodyObserverActive(open);
+        const dock = getDock();
+        const trigger = enabled && Boolean(sessionId) ? getOpenUsageTrigger() : null;
+        const open = Boolean(trigger);
         syncUsageSavingsDialog({
           sessionId,
           session,
@@ -235,6 +325,13 @@ export function UsageDialogBridge({
           t,
           doc: document,
         });
+
+        const usageDl = open ? document.querySelector('dl[data-session-stats-usage="true"]') : null;
+        const panel = usageDl?.parentElement instanceof HTMLElement ? usageDl.parentElement : null;
+        setActiveTracking(open, panel, dock);
+        if (open && panel && trigger) {
+          pinUsageDialogToTrigger(panel, trigger);
+        }
       } finally {
         bodyObserver.takeRecords();
         dockObserver.takeRecords();
@@ -277,8 +374,7 @@ export function UsageDialogBridge({
       }
       dock?.removeEventListener('click', onDockClick, true);
       dockObserver.disconnect();
-      bodyObserver.disconnect();
-      bodyObserving = false;
+      setActiveTracking(false, null, null);
       if (sessionId) {
         document.querySelector(`[${SECTION_ATTR}="${escapeAttrValue(sessionId)}"]`)?.remove();
       }

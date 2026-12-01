@@ -193,6 +193,7 @@ const CSS = `
 .dac-usage-details dt,.dac-usage-details dd{min-width:0;margin:0}
 .dac-usage-details dd{color:var(--dsw-alias-label-secondary,#52525b);font-variant-numeric:tabular-nums;text-align:right}
 .dac-usage-details dd.dac-usage-saved{color:var(--dsw-alias-state-success-primary,#16a34a);font-weight:500}
+[data-dac-pinned-usage="true"]{position-anchor:none !important;position-try-fallbacks:none !important;top:auto !important;right:auto !important;bottom:var(--dac-dialog-bottom,44px) !important;left:var(--dac-dialog-left,12px) !important;max-height:var(--dac-dialog-max-h,calc(100dvh - 64px)) !important}
 .dac-message{padding:9px 11px;border:.5px solid var(--dac-border);border-radius:var(--dsw-radius-md,8px);color:var(--dac-text-subtle);font-size:12.5px}
 .dac-message[data-kind=error]{color:var(--dac-danger);border-color:color-mix(in srgb,var(--dac-danger) 40%,var(--dac-border))}
 .dac-status{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;color:var(--dac-text-subtle)}

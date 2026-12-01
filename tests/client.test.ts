@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { flattenDictionary, formatPercent, formatTokens } from '../src/client/locale.js';
-import { syncUsageSavingsDialog } from '../src/client/usage-bridge.js';
+import { pinUsageDialogToTrigger, syncUsageSavingsDialog } from '../src/client/usage-bridge.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -179,5 +179,37 @@ describe('dsh-autocompact client & manifest', () => {
         doc: mockDoc,
       }),
     ).toBe(false);
+  });
+
+  it('pins Token Usage dialog to viewport coordinates above its trigger idempotently', () => {
+    const attrs = new Map<string, string>();
+    const styles = new Map<string, string>();
+    const panel = {
+      offsetWidth: 320,
+      getBoundingClientRect: () => ({ width: 320, height: 220, top: 0, left: 0, right: 320, bottom: 220 }),
+      getAttribute: (k: string) => attrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => attrs.set(k, v),
+      style: {
+        getPropertyValue: (k: string) => styles.get(k) ?? '',
+        setProperty: (k: string, v: string) => styles.set(k, v),
+      },
+    } as unknown as HTMLElement;
+
+    const trigger = {
+      getBoundingClientRect: () => ({ top: 860, left: 420, width: 160, height: 22, right: 580, bottom: 882 }),
+    } as unknown as Element;
+
+    expect(pinUsageDialogToTrigger(panel, trigger, { width: 1280, height: 900 })).toBe(true);
+    expect(attrs.get('data-dac-pinned-usage')).toBe('true');
+    expect(styles.get('--dac-dialog-bottom')).toBe('48px');
+    expect(styles.get('--dac-dialog-left')).toBe('420px');
+    expect(styles.get('--dac-dialog-max-h')).toBe('836px');
+
+    // Second call with unchanged geometry does zero writes
+    expect(pinUsageDialogToTrigger(panel, trigger, { width: 1280, height: 900 })).toBe(false);
+
+    // Narrow viewport clamps left so dialog never clips off right edge
+    expect(pinUsageDialogToTrigger(panel, trigger, { width: 600, height: 900 })).toBe(true);
+    expect(styles.get('--dac-dialog-left')).toBe('268px');
   });
 });
