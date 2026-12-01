@@ -6,9 +6,10 @@
  *
  * Usage:
  *   node lab/eval.mjs                    # Full live evaluation with group/free
- *   node lab/eval.mjs --fast             # Structural + token-economics dry run (no recall quiz LLM calls)
+ *   node lab/eval.mjs --fast             # Skip recall quizzes; summaries still use group/free
  *   node lab/eval.mjs --scenario <name>  # Run one scenario
  *   node lab/eval.mjs --json             # Emit machine-readable JSON report
+ *   node lab/eval.mjs --fixtures-only    # Run local fixtures without model calls
  */
 
 import fs from 'node:fs';
@@ -51,7 +52,13 @@ function estimateTokens(text) {
   return Math.ceil(text.length / 4) + 4;
 }
 
-async function callFreeModel(messages, { maxTokens = 1024, temperature = 0.1, signal } = {}) {
+async function callFreeModel(messages, {
+  maxTokens = 1024,
+  temperature = 0.1,
+  signal,
+  timeoutMs = 25000,
+  attempts = 3,
+} = {}) {
   const payload = {
     model: ALLOWED_MODEL,
     messages: messages.map((m) => ({ role: m.role, content: String(m.content ?? '') })),
@@ -59,9 +66,9 @@ async function callFreeModel(messages, { maxTokens = 1024, temperature = 0.1, si
     temperature,
   };
   let lastErr;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      const timeoutSig = AbortSignal.timeout(25000);
+      const timeoutSig = AbortSignal.timeout(timeoutMs);
       const reqSignal = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
       const response = await fetch(`${API_BASE}/chat/completions`, {
         method: 'POST',
@@ -590,6 +597,90 @@ function buildScenarios() {
         },
       ],
     },
+    {
+      name: 'chinese-manual-compact',
+      description: 'Chinese /compact with exact identifiers, temporary artifacts, error and fix recall',
+      contextWindow: 100000,
+      manualCompact: true,
+      manualCompactAfterTurn: 6,
+      followupTurns: 12,
+      manualInstruction: '保留原始目标、硬约束、文件与临时产物、错误修复、当前进度和下一步。',
+      configOverrides: { enableToolPruning: false },
+      systemPrompt: '你是一个严谨的软件工程助手，保留用户的原始目标、约束和精确标识符。',
+      turns: [
+        {
+          user: '请修复压缩回放中的边界错误。目标文件是 `src/algorithm/index.ts`，回放产物写到 `/tmp/algorithm-eval.json`。硬约束标记为 `DO_NOT_TOUCH_HOST`，绝不能修改宿主层。错误码是 `E_CACHE_41`，需要保证 `safeCutBefore` 不会切断工具调用配对。',
+          assistant: '我会检查 `src/algorithm/index.ts` 中的安全切分逻辑，并保留 `/tmp/algorithm-eval.json` 作为回放产物。',
+          tools: [{
+            name: 'read_file',
+            args: '{"path":"src/algorithm/index.ts"}',
+            result: `${makeVerboseFile('src/algorithm/index.ts', 520, {
+              41: 'ERROR E_CACHE_41: safeCutBefore was true while an assistant tool call remained open.',
+              208: 'FIX: derive safeCutBefore from outstanding toolCallId pairs before selecting a span.',
+            })}\nERROR E_CACHE_41 at src/algorithm/index.ts:41. FIX: check open toolCallId pairs before setting safeCutBefore.`,
+          }],
+          finalAssistant: '已修复 `src/algorithm/index.ts:41` 的 `E_CACHE_41`，现在 `safeCutBefore` 会检查未闭合的工具调用配对。回放结果写入 `/tmp/algorithm-eval.json`，并遵守 `DO_NOT_TOUCH_HOST`。',
+        },
+        {
+          user: '继续检查同一回放中的注入消息保护。',
+          assistant: '正在检查 agent-instructions 和 runtime-context 的边界。',
+          tools: [{
+            name: 'read_file',
+            args: '{"path":"src/algorithm/memory.ts"}',
+            result: makeVerboseFile('src/algorithm/memory.ts', 520),
+          }],
+          finalAssistant: '确认系统注入消息不会进入真人任务边界检测。',
+        },
+        {
+          user: '再检查工具输出剪枝。',
+          assistant: '正在核对工具输出的单次剪枝路径。',
+          tools: [{
+            name: 'read_file',
+            args: '{"path":"src/algorithm/pruner.ts"}',
+            result: makeVerboseFile('src/algorithm/pruner.ts', 520),
+          }],
+          finalAssistant: '当前结果只在进入模型前剪枝一次。',
+        },
+        { user: '确认回放产物路径。', assistant: '确认 `/tmp/algorithm-eval.json`。', tools: [], finalAssistant: '路径确认。' },
+        { user: '继续检查。', assistant: '已检查范围。', tools: [], finalAssistant: '检查完成。' },
+        { user: '继续。', assistant: '继续执行。', tools: [], finalAssistant: '状态正常。' },
+        { user: '继续。', assistant: '继续执行。', tools: [], finalAssistant: '状态正常。' },
+        { user: '继续。', assistant: '继续执行。', tools: [], finalAssistant: '状态正常。' },
+        { user: '准备整理结果。', assistant: '整理回放结果。', tools: [], finalAssistant: '等待最终摘要。' },
+      ],
+      probes: [
+        {
+          id: 'zh-intent-constraints-artifacts',
+          question: '最初修复的目标文件、禁止修改标记和回放产物路径分别是什么？',
+          mustInclude: ['src/algorithm/index.ts', 'DO_NOT_TOUCH_HOST', '/tmp/algorithm-eval.json'],
+        },
+        {
+          id: 'zh-error-fix',
+          question: '错误码是什么？safeCutBefore 需要检查什么？',
+          mustInclude: ['E_CACHE_41', 'safeCutBefore', 'toolCallId'],
+        },
+      ],
+    },
+    {
+      name: 'single-turn-343-1m',
+      description: '343 model steps in one turn under a 1,000,000-token context window',
+      contextWindow: 1000000,
+      longStepCount: 343,
+      systemPrompt: 'You are an engineering assistant. Preserve exact paths, errors, decisions and active constraints.',
+      turns: [],
+      probes: [
+        {
+          id: 'long-turn-error-and-fix',
+          question: 'What error occurred and what exact tool-pair boundary rule fixed it?',
+          mustInclude: ['E_LONG_17', 'safeCutBefore', 'toolCallId'],
+        },
+        {
+          id: 'long-turn-artifact-and-path',
+          question: 'What temporary artifact and source path were recorded in the early tool results?',
+          mustInclude: ['/tmp/long-turn-343.json', 'src/algorithm/index.ts'],
+        },
+      ],
+    },
   ];
 }
 
@@ -849,6 +940,16 @@ function createNoopAlgorithm() {
 }
 
 async function runScenario(scenario, algorithm, config, { runProbes = true } = {}) {
+  config = { ...config, ...(scenario.configOverrides ?? {}) };
+  const turns = [
+    ...scenario.turns,
+    ...Array.from({ length: scenario.followupTurns ?? 0 }, (_, index) => ({
+      user: `Continue regression pass ${index + 1} and retain the established boundary constraints.`,
+      assistant: 'The regression pass is complete within the established boundaries.',
+      tools: [],
+      finalAssistant: 'The current state still satisfies the original constraints.',
+    })),
+  ];
   const nextSeqRef = { value: 1 };
   let nodes = [
     {
@@ -890,6 +991,8 @@ async function runScenario(scenario, algorithm, config, { runProbes = true } = {
         maxTokens: req.maxTokens ?? 1024,
         temperature: req.temperature ?? 0.1,
         signal,
+        timeoutMs: 90000,
+        attempts: 1,
       });
       totals.auxCalls += 1;
       totals.auxInputTokens += res.usage.inputTokens;
@@ -905,9 +1008,43 @@ async function runScenario(scenario, algorithm, config, { runProbes = true } = {
   };
 
   const toolsTokens = 450 + algorithm.getTools(config).length * 90;
+  const runManualCompact = async (turnNumber) => {
+    const manualSnapshot = buildSnapshot(
+      scenario.name,
+      turnNumber,
+      1,
+      nodes,
+      scenario.contextWindow,
+      compactionCount,
+      turnsSinceLastCompaction,
+      toolsTokens,
+    );
+    const manualPlan = await algorithm.onManualCompact({
+      snapshot: manualSnapshot,
+      instruction: scenario.manualInstruction,
+      memory,
+      config,
+      llm,
+    });
+    if (manualPlan.memoryState) memory = manualPlan.memoryState;
+    const applied = applyPlanToSurface(nodes, manualPlan, nextSeqRef, safetyViolations);
+    nodes = applied.nodes;
+    totals.prunes += manualPlan.pruneToolResults?.length ?? 0;
+    if ((manualPlan.compactSpans?.length ?? 0) > 0) {
+      totals.compactions += manualPlan.compactSpans.length;
+      compactionCount += manualPlan.compactSpans.length;
+      turnsSinceLastCompaction = 0;
+      events.push({
+        turn: turnNumber,
+        trigger: manualPlan.diagnostics?.trigger,
+        rationale: manualPlan.diagnostics?.rationale,
+      });
+    }
+  };
+  let manualCompactRan = false;
 
-  for (let tIdx = 0; tIdx < scenario.turns.length; tIdx += 1) {
-    const turn = scenario.turns[tIdx];
+  for (let tIdx = 0; tIdx < turns.length; tIdx += 1) {
+    const turn = turns[tIdx];
     const turnNum = tIdx + 1;
     turnsSinceLastCompaction += 1;
 
@@ -1117,11 +1254,21 @@ async function runScenario(scenario, algorithm, config, { runProbes = true } = {
       const nextMem = await algorithm.onTurnEnd({ snapshot: endSnap, memory, config, llm });
       if (nextMem) memory = nextMem;
     }
+    if (
+      scenario.manualCompact &&
+      !manualCompactRan &&
+      (scenario.manualCompactAfterTurn ?? turns.length) === turnNum
+    ) {
+      await runManualCompact(turnNum);
+      manualCompactRan = true;
+    }
   }
+
+  if (scenario.manualCompact && !manualCompactRan) await runManualCompact(turns.length);
 
   const finalSnapshot = buildSnapshot(
     scenario.name,
-    scenario.turns.length,
+    turns.length,
     1,
     nodes,
     scenario.contextWindow,
@@ -1132,7 +1279,7 @@ async function runScenario(scenario, algorithm, config, { runProbes = true } = {
 
   // 6. Memory Recall Evaluation (real group/free probes against final compacted surface + system guidance!)
   const probeResults = [];
-  let recallScore = 100;
+  let recallScore = runProbes ? 100 : null;
   if (runProbes) {
     const finalGuidance = algorithm.getSystemGuidance(config, memory);
     const baseMessages = [];
@@ -1205,12 +1352,808 @@ async function runScenario(scenario, algorithm, config, { runProbes = true } = {
     probeResults,
     safetyViolations,
     events,
+    compactedLanguages: nodes
+      .filter((node) => node.kind === 'compaction-checkpoint')
+      .map((node) => node.text.match(/language="([^"]+)"/)?.[1] ?? 'unspecified'),
+  };
+}
+
+function assertFixture(condition, message) {
+  if (!condition) throw new Error(`Algorithm fixture failed: ${message}`);
+}
+
+function toolNode(seq, toolName, text, toolArgs = '', turn = 1) {
+  return {
+    seq,
+    role: 'tool',
+    kind: 'tool-result',
+    turn,
+    tokens: estimateTokens(text),
+    text,
+    toolName,
+    toolArgs,
+    safeCutBefore: false,
+    safeCutAfter: true,
+  };
+}
+
+function selectLatestToolPrune(selectToolPrunes, node, config) {
+  const callId = `fixture-call-${node.seq}`;
+  const call = {
+    seq: node.seq - 1,
+    role: 'assistant',
+    kind: 'assistant',
+    turn: node.turn,
+    tokens: 20,
+    text: 'Run the fixture tool.',
+    toolCalls: [{ callId, name: node.toolName, arguments: node.toolArgs }],
+    safeCutBefore: true,
+    safeCutAfter: false,
+  };
+  return selectToolPrunes(
+    [call, { ...node, toolCallId: callId }],
+    config,
+    { currentTurn: node.turn },
+  );
+}
+
+function runPrunerFixtures(selectToolPrunes, config) {
+  const fixtures = [];
+  const check = (id, passed) => {
+    assertFixture(passed, id);
+    fixtures.push({ id, passed });
+  };
+
+  const singleLine = `HEAD_SEQ_830:${'!'.repeat(30000)}:TAIL_SEQ_830`;
+  const read830 = toolNode(830, 'read', singleLine, '{"path":"src/algorithm/fixtures/seq830.txt"}');
+  const read830Action = selectLatestToolPrune(selectToolPrunes, read830, config)[0];
+  check(
+    'seq830-single-line-head-tail',
+    Boolean(
+      read830Action &&
+      read830Action.replacementText.startsWith('[read]') &&
+      read830Action.replacementText.includes('HEAD_SEQ_830') &&
+      read830Action.replacementText.includes('TAIL_SEQ_830'),
+    ),
+  );
+
+  const lockfileText = [
+    'LOCK_HEAD_SEQ',
+    ...Array.from({ length: 1600 }, (_, index) =>
+      `{"name":"package-${index}","version":"1.0.0"},`,
+    ),
+    'LOCK_TAIL_SEQ',
+  ].join('\n');
+  const lockfileAction = selectLatestToolPrune(
+    selectToolPrunes,
+    toolNode(831, 'read', lockfileText, '{"path":"package-lock.json"}'),
+    config,
+  )[0];
+  check(
+    'lockfile-head-tail-slice',
+    Boolean(
+      lockfileAction &&
+      lockfileAction.replacementText.includes('LOCK_HEAD_SEQ') &&
+      lockfileAction.replacementText.includes('LOCK_TAIL_SEQ'),
+    ),
+  );
+
+  const skillTable = [
+    '| Name | Path | Description |',
+    '| --- | --- | --- |',
+    ...Array.from({ length: 500 }, (_, index) => `| Skill ${index} | skills/${index}/SKILL.md | Preserve row ${index} |`),
+  ].join('\n');
+  check(
+    'seq324-skill-table-preserved',
+    selectLatestToolPrune(selectToolPrunes, toolNode(324, 'skill', skillTable), config).length === 0,
+  );
+
+  const globList = Array.from(
+    { length: 1200 },
+    (_, index) => `src/generated/group-${index % 4}/file-${String(index).padStart(4, '0')}.ts`,
+  ).join('\n');
+  const globAction = selectLatestToolPrune(
+    selectToolPrunes,
+    toolNode(434, 'glob', globList, '{"pattern":"src/generated/**/*.ts"}'),
+    config,
+  )[0];
+  check(
+    'seq434-glob-directory-groups',
+    Boolean(
+      globAction &&
+      globAction.replacementText.includes('src/generated/group-0/') &&
+      globAction.replacementText.includes('file-1199.ts') &&
+      estimateTokens(globAction.replacementText) < estimateTokens(globList),
+    ),
+  );
+
+  const grepOutput = Array.from(
+    { length: 500 },
+    (_, index) => `src/search/engine.ts:${index + 1}: match_${index} needle_${index}`,
+  ).join('\n');
+  const grepAction = selectLatestToolPrune(
+    selectToolPrunes,
+    toolNode(435, 'rg', grepOutput, '{"pattern":"needle_"}'),
+    config,
+  )[0];
+  check(
+    'grep-group-keeps-matches',
+    Boolean(
+      grepAction &&
+      grepAction.replacementText.includes('src/search/engine.ts\n') &&
+      grepAction.replacementText.includes('500: match_499 needle_499') &&
+      !grepAction.replacementText.includes('src/search/engine.ts:2:') &&
+      (grepAction.replacementText.match(/match_\d+ needle_\d+/g) ?? []).length === 500,
+    ),
+  );
+
+  const webJson = `{"head":"HEAD_WEB","payload":"${'!'.repeat(28000)}","tail":"TAIL_WEB"}`;
+  const webAction = selectLatestToolPrune(
+    selectToolPrunes,
+    toolNode(436, 'web_fetch', webJson, '{"url":"https://example.invalid/data.json"}'),
+    config,
+  )[0];
+  check(
+    'web-single-line-sliced',
+    Boolean(
+      webAction &&
+      webAction.replacementText.includes('HEAD_WEB') &&
+      webAction.replacementText.includes('TAIL_WEB'),
+    ),
+  );
+
+  const webHtml = `<nav>NAV_NOISE</nav><main>WEB_KEEP_START ${'A'.repeat(7000)} WEB_KEEP_END</main><script>JS_NOISE</script>`;
+  const webSearchAction = selectLatestToolPrune(
+    selectToolPrunes,
+    toolNode(438, 'web_search', webHtml, '{"query":"fixture"}'),
+    config,
+  )[0];
+  check(
+    'web-search-html-noise-and-base64-cleanup',
+    Boolean(
+      webSearchAction &&
+      webSearchAction.replacementText.includes('WEB_KEEP_START') &&
+      webSearchAction.replacementText.includes('WEB_KEEP_END') &&
+      webSearchAction.replacementText.includes('[base64 elided:') &&
+      !webSearchAction.replacementText.includes('NAV_NOISE') &&
+      !webSearchAction.replacementText.includes('JS_NOISE'),
+    ),
+  );
+
+  const repeatedLine = 'INFO worker status=ok repeated diagnostic line with no new state';
+  const shellOutput = [
+    ...Array.from({ length: 100 }, () => repeatedLine),
+    `ERROR E_FIXTURE_830: ${'detail '.repeat(120)}`,
+    `payload=${'A'.repeat(280)}`,
+  ].join('\n');
+  const shellAction = selectLatestToolPrune(
+    selectToolPrunes,
+    toolNode(437, 'bash', shellOutput, '{"command":"build"}'),
+    config,
+  )[0];
+  check(
+    'shell-normalization-and-signal-retention',
+    Boolean(
+      shellAction &&
+      shellAction.replacementText.includes('(×100)') &&
+      shellAction.replacementText.includes('E_FIXTURE_830') &&
+      shellAction.replacementText.includes('[base64 elided:'),
+    ),
+  );
+
+  const oldResult = toolNode(840, 'bash', `${'old output row\n'.repeat(600)}`, '{"command":"old"}', 1);
+  const previousAssistant = {
+    seq: 841,
+    role: 'assistant',
+    kind: 'assistant',
+    turn: 1,
+    tokens: 20,
+    text: 'Previous tool result already consumed.',
+    safeCutBefore: true,
+    safeCutAfter: true,
+  };
+  const latestCall = {
+    seq: 842,
+    role: 'assistant',
+    kind: 'assistant',
+    turn: 1,
+    tokens: 20,
+    text: 'Run the new command.',
+    toolCalls: [{ callId: 'new-call', name: 'bash', arguments: '{"command":"new"}' }],
+    safeCutBefore: true,
+    safeCutAfter: false,
+  };
+  const newResult = {
+    ...toolNode(843, 'bash', `${'new output row\n'.repeat(600)}`, '{"command":"new"}', 1),
+    toolCallId: 'new-call',
+  };
+  const cacheStableActions = selectToolPrunes(
+    [oldResult, previousAssistant, latestCall, newResult],
+    config,
+    { currentTurn: 1 },
+  );
+  check(
+    'cache-stable-latest-paired-result-only',
+    cacheStableActions.length === 1 && cacheStableActions[0].seq === 843,
+  );
+  check(
+    'already-pruned-result-never-reprocessed',
+    selectToolPrunes(
+      [oldResult, previousAssistant, latestCall, { ...newResult, alreadyPruned: true }],
+      config,
+      { currentTurn: 1 },
+    ).length === 0,
+  );
+
+  check(
+    'never-worse-guard',
+    [read830Action, globAction, grepAction, webAction, webSearchAction, shellAction]
+      .filter(Boolean)
+      .every((action) => estimateTokens(action.replacementText) < estimateTokens(
+        [read830, toolNode(434, 'glob', globList), toolNode(435, 'rg', grepOutput), toolNode(436, 'web_fetch', webJson), toolNode(438, 'web_search', webHtml), toolNode(437, 'bash', shellOutput)]
+          .find((node) => node.seq === action.seq).text,
+      )),
+  );
+
+  return { passed: fixtures.every((fixture) => fixture.passed), fixtures };
+}
+
+async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMemory, config) {
+  const fixtures = [];
+  const check = (id, passed) => {
+    assertFixture(passed, id);
+    fixtures.push({ id, passed });
+  };
+  const algorithm = createCompactionAlgorithm();
+  const safeNode = (seq, role, kind, text, tokens, extra = {}) => ({
+    seq,
+    role,
+    kind,
+    turn: 1,
+    tokens,
+    text,
+    safeCutBefore: true,
+    safeCutAfter: true,
+    ...extra,
+  });
+
+  const boundaryNodes = [
+    safeNode(1, 'system', 'system', 'system', 100),
+    safeNode(2, 'user', 'user', '第一个任务已经完成，保留约束和错误编号。', 9000),
+    safeNode(3, 'assistant', 'assistant', '任务已完成，测试通过。', 9000),
+  ];
+  let summaryCalls = 0;
+  const summaryLlm = {
+    async complete(request) {
+      summaryCalls += 1;
+      return {
+        text: '## 意图\n保留已完成任务与约束。',
+        usage: { inputTokens: 120, outputTokens: 24, cachedTokens: 12 },
+      };
+    },
+  };
+  const boundaryPlan = await algorithm.onPreStep({
+    snapshot: {
+      sessionId: 'fixture-cn-boundary',
+      turn: 2,
+      step: 1,
+      nodes: boundaryNodes,
+      systemTokens: 100,
+      toolsTokens: 0,
+      surfaceTokens: 18100,
+      totalTokens: 18100,
+      contextWindow: 100000,
+      pressureRatio: 0.181,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 1,
+    },
+    incomingUserText: '换个任务，开始新的网页布局问题。',
+    isNewUserTurn: true,
+    config,
+    llm: summaryLlm,
+  });
+  check(
+    'chinese-task-boundary-uses-primary-model',
+    boundaryPlan.diagnostics.trigger === 'task-boundary' &&
+      boundaryPlan.compactSpans.length === 1 &&
+      boundaryPlan.compactSpans[0].summaryText.includes('language="zh"') &&
+      boundaryPlan.auxUsage.calls === summaryCalls &&
+      summaryCalls > 0,
+  );
+
+  const englishBoundaryNodes = [
+    safeNode(1, 'system', 'system', 'system', 100),
+    safeNode(2, 'user', 'user', 'Fix the migration and preserve port 5439.', 9000),
+    safeNode(3, 'assistant', 'assistant', 'Task completed. All tests passed.', 9000),
+  ];
+  const englishBoundaryPlan = await algorithm.onPreStep({
+    snapshot: {
+      sessionId: 'fixture-en-boundary',
+      turn: 2,
+      step: 1,
+      nodes: englishBoundaryNodes,
+      systemTokens: 100,
+      toolsTokens: 0,
+      surfaceTokens: 18100,
+      totalTokens: 18100,
+      contextWindow: 100000,
+      pressureRatio: 0.181,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 1,
+    },
+    incomingUserText: 'New task: adjust sidebar keyboard navigation.',
+    isNewUserTurn: true,
+    config,
+    llm: summaryLlm,
+  });
+  check(
+    'english-task-boundary-uses-primary-model',
+    englishBoundaryPlan.diagnostics.trigger === 'task-boundary' &&
+      englishBoundaryPlan.compactSpans[0]?.summaryText.includes('language="en"'),
+  );
+
+  const correctionPlan = await algorithm.onPreStep({
+    snapshot: {
+      sessionId: 'fixture-en-correction',
+      turn: 2,
+      step: 1,
+      nodes: englishBoundaryNodes,
+      systemTokens: 100,
+      toolsTokens: 0,
+      surfaceTokens: 18100,
+      totalTokens: 18100,
+      contextWindow: 100000,
+      pressureRatio: 0.181,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 1,
+    },
+    incomingUserText: 'Correction: change the port from 5439 to 5440.',
+    isNewUserTurn: true,
+    config,
+    llm: summaryLlm,
+  });
+  check(
+    'english-correction-is-not-a-task-boundary',
+    !correctionPlan.diagnostics.metrics?.taskBoundary &&
+      correctionPlan.compactSpans.length === 0,
+  );
+
+  const injectedNodes = [
+    safeNode(1, 'system', 'system', 'system', 100),
+    ...['agent-instructions', 'runtime-context', 'skill-catalog', 'time-context', 'tool-jobs']
+      .map((sourceKind, index) =>
+        safeNode(index + 2, 'user', 'user', `INJECTED_${sourceKind}`, 1000, { sourceKind }),
+      ),
+    safeNode(7, 'assistant', 'assistant', 'Completed.', 5000),
+  ];
+  const injectedMemory = extractAndMergeMemory(injectedNodes);
+  const injectedPlan = await algorithm.onPreStep({
+    snapshot: {
+      sessionId: 'fixture-injection',
+      turn: 2,
+      step: 1,
+      nodes: injectedNodes,
+      systemTokens: 100,
+      toolsTokens: 0,
+      surfaceTokens: 10100,
+      totalTokens: 10100,
+      contextWindow: 100000,
+      pressureRatio: 0.101,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 1,
+    },
+    incomingUserText: 'A new unrelated human task.',
+    isNewUserTurn: true,
+    memory: injectedMemory,
+    config,
+    llm: summaryLlm,
+  });
+  check(
+    'system-injection-excluded-from-memory-and-boundary',
+    !injectedPlan.diagnostics.metrics?.taskBoundary &&
+      ['agent-instructions', 'runtime-context', 'skill-catalog', 'time-context', 'tool-jobs']
+        .every((sourceKind) => !injectedMemory.promptSection.includes(`INJECTED_${sourceKind}`)),
+  );
+
+  const correctionMemory = extractAndMergeMemory([
+    safeNode(1, 'user', 'user', '把端口从8080改为9443。', 64),
+  ]);
+  check(
+    'chinese-correction-pins-latest-value',
+    correctionMemory.promptSection.includes('9443'),
+  );
+
+  const tools = algorithm.getTools(config);
+  const guidance = algorithm.getSystemGuidance(config);
+  check(
+    'compact-tool-default-enabled-and-guidance-prefix-stable',
+    tools.some((tool) => tool.name === 'compact_context') &&
+      guidance === algorithm.getSystemGuidance({ ...config, mode: 'aggressive' }),
+  );
+  const compactTool = tools.find((tool) => tool.name === 'compact_context');
+  const callsBeforeModelTool = summaryCalls;
+  const modelToolResult = await compactTool.execute(
+    { action: 'compact', startSeq: 20, endSeq: 21 },
+    {
+      snapshot: {
+        nodes: [
+          safeNode(20, 'user', 'user', 'Preserve the active goal and exact constraint.', 9000),
+          safeNode(21, 'assistant', 'assistant', 'The earlier action completed.', 9000),
+        ],
+      },
+      memory: undefined,
+      config,
+      llm: summaryLlm,
+      signal: undefined,
+    },
+  );
+  check(
+    'compact-tool-action-calls-primary-model',
+    modelToolResult.ok &&
+      modelToolResult.plan.auxUsage.calls === 1 &&
+      summaryCalls === callsBeforeModelTool + 1,
+  );
+
+  const overlapNodes = [
+    safeNode(1, 'system', 'system', 'system', 100),
+    safeNode(2, 'user', 'user', '请保留工具调用配对约束。', 200),
+  ];
+  for (let index = 0; index < 28; index += 1) {
+    const callId = `pressure-call-${index}`;
+    overlapNodes.push({
+      ...safeNode(index * 2 + 3, 'assistant', 'assistant', `Command ${index}.`, 30, {
+        toolCalls: [{ callId, name: 'bash', arguments: `inspect ${index}` }],
+      }),
+      safeCutAfter: false,
+    });
+    const output = index === 27
+      ? 'latest output row\n'.repeat(600)
+      : `result ${index}: ${'completed output field '.repeat(500)}`;
+    overlapNodes.push({
+      ...safeNode(
+        index * 2 + 4,
+        'tool',
+        'tool-result',
+        output,
+        estimateTokens(output),
+        {
+          toolName: 'bash',
+          toolArgs: `{"command":"inspect ${index}"}`,
+          toolCallId: callId,
+        },
+      ),
+      safeCutBefore: false,
+    });
+  }
+  const overlapTotalTokens = overlapNodes.reduce((sum, node) => sum + node.tokens, 450);
+  const overlapPlan = await algorithm.onPreStep({
+    snapshot: {
+      sessionId: 'fixture-pressure-projected-tokens',
+      turn: 1,
+      step: 160,
+      nodes: overlapNodes,
+      systemTokens: 100,
+      toolsTokens: 450,
+      surfaceTokens: overlapTotalTokens - 450,
+      totalTokens: overlapTotalTokens,
+      contextWindow: 100000,
+      pressureRatio: overlapTotalTokens / 100000,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 0,
+    },
+    incomingUserText: '',
+    isNewUserTurn: false,
+    config,
+    llm: summaryLlm,
+  });
+  const compactedSeqs = new Set(
+    overlapPlan.compactSpans.flatMap((action) => {
+      const start = overlapNodes.findIndex((node) => node.seq === action.startSeq);
+      const end = overlapNodes.findIndex((node) => node.seq === action.endSeq);
+      return overlapNodes.slice(start, end + 1).map((node) => node.seq);
+    }),
+  );
+  const spanSavings = overlapPlan.compactSpans.reduce((sum, action) => {
+    const start = overlapNodes.findIndex((node) => node.seq === action.startSeq);
+    const end = overlapNodes.findIndex((node) => node.seq === action.endSeq);
+    const original = overlapNodes.slice(start, end + 1)
+      .reduce((tokens, node) => tokens + node.tokens, 0);
+    return sum + original - estimateTokens(action.summaryText);
+  }, 0);
+  const pruneSavings = overlapPlan.pruneToolResults.reduce((sum, action) => {
+    const original = overlapNodes.find((node) => node.seq === action.seq);
+    return sum + Math.max(0, original.tokens - estimateTokens(action.replacementText));
+  }, 0);
+  check(
+    'projected-tokens-counts-prune-and-compaction-once',
+    overlapPlan.compactSpans.length > 0 &&
+      overlapPlan.pruneToolResults.length === 1 &&
+      overlapPlan.compactSpans.every((action) => action.summaryText.includes('language="zh"')) &&
+      !compactedSeqs.has(overlapPlan.pruneToolResults[0].seq) &&
+      overlapPlan.diagnostics.metrics.projectedTokens ===
+        Math.max(0, overlapTotalTokens - spanSavings - pruneSavings),
+  );
+
+  let failedCalls = 0;
+  const failingLlm = {
+    async complete() {
+      failedCalls += 1;
+      throw new Error('fixture primary model unavailable');
+    },
+  };
+  const failFastNodes = [
+    safeNode(1, 'system', 'system', 'system', 100),
+    safeNode(2, 'user', 'user', 'Keep the current goal.', 400),
+    ...Array.from({ length: 20 }, (_, index) =>
+      safeNode(index + 3, 'assistant', 'assistant', `Action ${index + 1}.`, 2500),
+    ),
+  ];
+  let failedFast = false;
+  try {
+    await algorithm.onManualCompact({
+      snapshot: {
+        sessionId: 'fixture-fail-fast',
+        turn: 1,
+        step: 20,
+        nodes: failFastNodes,
+        systemTokens: 100,
+        toolsTokens: 0,
+        surfaceTokens: 50400,
+        totalTokens: 50400,
+        contextWindow: 100000,
+        pressureRatio: 0.504,
+        compactionCount: 0,
+        turnsSinceLastCompaction: 1,
+      },
+      config,
+      llm: failingLlm,
+    });
+  } catch {
+    failedFast = true;
+  }
+  check('primary-model-failure-is-fail-fast-after-model-retry', failedFast && failedCalls >= 2);
+
+  return { passed: fixtures.every((fixture) => fixture.passed), fixtures };
+}
+
+function makeLongTurnOutput(step) {
+  const lines = Array.from({ length: 11 }, (_, index) => {
+    const padding = `trace=${step}-${index}; event=${index * 17}; detail=${'alpha-beta-gamma/'.repeat(9)}`;
+    return `STEP=${String(step).padStart(3, '0')} PART=${index} status=ok resource=workspace/item-${step}-${index}.ts duration_ms=${10 + index} ${padding}`;
+  });
+  if (step === 17) {
+    lines.push('ERROR E_LONG_17: safeCutBefore split an open tool-call pair identified by toolCallId.');
+  }
+  if (step === 18) {
+    lines.push('FIX E_LONG_17: set safeCutBefore only after every toolCallId in the assistant call is closed.');
+  }
+  if (step === 29) {
+    lines.push('ARTIFACT=/tmp/long-turn-343.json SOURCE=src/algorithm/index.ts BOUNDARY=toolCallId-pairs');
+  }
+  return lines.join('\n');
+}
+
+async function runLongTurnScenario(scenario, algorithm, config, { runProbes = true } = {}) {
+  const nextSeqRef = { value: 1 };
+  let nodes = [
+    {
+      seq: nextSeqRef.value++,
+      role: 'system',
+      kind: 'system',
+      turn: 0,
+      tokens: estimateTokens(scenario.systemPrompt),
+      text: scenario.systemPrompt,
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+    {
+      seq: nextSeqRef.value++,
+      role: 'user',
+      kind: 'user',
+      turn: 1,
+      tokens: estimateTokens('Run a long single-turn tool workflow and retain the active goal.'),
+      text: 'Run a long single-turn tool workflow and retain the active goal.',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+  ];
+  let memory;
+  let compactionCount = 0;
+  let turnsSinceLastCompaction = 0;
+  let prevKeys = [];
+  const totals = {
+    mainInputTokens: 0,
+    mainCachedTokens: 0,
+    mainUncachedTokens: 0,
+    mainEffectiveCost: 0,
+    auxCalls: 0,
+    auxInputTokens: 0,
+    auxOutputTokens: 0,
+    auxCachedTokens: 0,
+    auxEffectiveCost: 0,
+    compactions: 0,
+    prunes: 0,
+    overflowEvents: 0,
+  };
+  const safetyViolations = [];
+  const events = [];
+  const toolsTokens = 450 + algorithm.getTools(config).length * 90;
+  const llm = {
+    async complete(request, signal) {
+      const response = await callFreeModel(request.messages, {
+        maxTokens: request.maxTokens ?? 1024,
+        temperature: request.temperature ?? 0.1,
+        signal,
+        timeoutMs: 90000,
+        attempts: 1,
+      });
+      totals.auxCalls += 1;
+      totals.auxInputTokens += response.usage.inputTokens;
+      totals.auxOutputTokens += response.usage.outputTokens;
+      totals.auxCachedTokens += response.usage.cachedTokens ?? 0;
+      const uncached = Math.max(0, response.usage.inputTokens - (response.usage.cachedTokens ?? 0));
+      totals.auxEffectiveCost +=
+        uncached * COST_UNCACHED_INPUT +
+        (response.usage.cachedTokens ?? 0) * COST_CACHED_INPUT +
+        response.usage.outputTokens * COST_OUTPUT;
+      return response;
+    },
+  };
+
+  for (let step = 1; step <= scenario.longStepCount; step += 1) {
+    const snapshot = buildSnapshot(
+      scenario.name,
+      1,
+      step,
+      nodes,
+      scenario.contextWindow,
+      compactionCount,
+      turnsSinceLastCompaction,
+      toolsTokens,
+    );
+    const plan = await algorithm.onPreStep({
+      snapshot,
+      incomingUserText: '',
+      isNewUserTurn: false,
+      memory,
+      config,
+      llm,
+    });
+    if (plan.memoryState) memory = plan.memoryState;
+    const applied = applyPlanToSurface(nodes, plan, nextSeqRef, safetyViolations);
+    nodes = applied.nodes;
+    totals.prunes += plan.pruneToolResults?.length ?? 0;
+    if ((plan.compactSpans?.length ?? 0) > 0) {
+      totals.compactions += plan.compactSpans.length;
+      compactionCount += plan.compactSpans.length;
+      turnsSinceLastCompaction = 0;
+      events.push({
+        turn: 1,
+        step,
+        trigger: plan.diagnostics?.trigger,
+        projectedTokens: plan.diagnostics?.metrics?.projectedTokens,
+        pressureLimitTokens: plan.diagnostics?.metrics?.pressureLimitTokens,
+      });
+    }
+
+    const guidance = algorithm.getSystemGuidance(config, memory);
+    const stepCost = measureTurnCost(prevKeys, nodes, guidance, toolsTokens);
+    prevKeys = stepCost.nextKeys;
+    totals.mainInputTokens += stepCost.totalInputTokens;
+    totals.mainCachedTokens += stepCost.cachedTokens;
+    totals.mainUncachedTokens += stepCost.uncachedTokens;
+    totals.mainEffectiveCost += stepCost.effectiveCost;
+
+    const callId = `long_step_${step}`;
+    const resultText = makeLongTurnOutput(step);
+    nodes.push({
+      seq: nextSeqRef.value++,
+      role: 'assistant',
+      kind: 'assistant',
+      turn: 1,
+      tokens: estimateTokens(`Inspecting step ${step} and preparing its tool call.`),
+      text: `Inspecting step ${step} and preparing its tool call.`,
+      toolCalls: [{ callId, name: 'bash', arguments: `inspect-step ${step}` }],
+      safeCutBefore: true,
+      safeCutAfter: false,
+    });
+    nodes.push({
+      ...toolNode(nextSeqRef.value++, 'bash', resultText, `inspect-step ${step}`),
+      toolCallId: callId,
+      turn: 1,
+    });
+    turnsSinceLastCompaction += 1;
+  }
+
+  const finalSnapshot = buildSnapshot(
+    scenario.name,
+    1,
+    scenario.longStepCount + 1,
+    nodes,
+    scenario.contextWindow,
+    compactionCount,
+    turnsSinceLastCompaction,
+    toolsTokens,
+  );
+  const probeResults = [];
+  const probeUsage = { calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
+  let recallScore = null;
+  if (runProbes && scenario.probes.length > 0) {
+    const guidance = algorithm.getSystemGuidance(config, memory);
+    const baseMessages = [
+      {
+        role: 'system',
+        content: `${nodes[0]?.text ?? scenario.systemPrompt}${guidance ? `\n\n${guidance}` : ''}`,
+      },
+      ...nodes
+        .filter((node) => node.kind !== 'system')
+        .map((node) => ({
+          role: node.role === 'assistant' ? 'assistant' : 'user',
+          content: node.role === 'tool'
+            ? `[Tool ${node.toolName ?? 'tool'} result]\n${node.text}`
+            : node.text,
+        })),
+    ];
+    const probeRuns = await Promise.all(scenario.probes.map(async (probe) => {
+      const answer = await callFreeModel(
+        [
+          ...baseMessages,
+          {
+            role: 'user',
+            content: `${probe.question}\nAnswer concisely with exact values from the conversation.`,
+          },
+        ],
+        { maxTokens: 256, temperature: 0, timeoutMs: 90000, attempts: 1 },
+      );
+      probeUsage.calls += 1;
+      probeUsage.inputTokens += answer.usage.inputTokens;
+      probeUsage.outputTokens += answer.usage.outputTokens;
+      probeUsage.cachedTokens += answer.usage.cachedTokens ?? 0;
+      const lower = answer.text.toLowerCase();
+      const hits = probe.mustInclude.filter((value) => lower.includes(value.toLowerCase()));
+      const misses = probe.mustInclude.filter((value) => !lower.includes(value.toLowerCase()));
+      const staleHits = (probe.mustNotClaimActive ?? [])
+        .filter((value) => lower.includes(value.toLowerCase()));
+      return {
+        earned: Math.max(0, hits.length - staleHits.length),
+        possible: probe.mustInclude.length,
+        result: {
+          id: probe.id,
+          passed: misses.length === 0 && staleHits.length === 0,
+          hits,
+          misses,
+          staleHits,
+          answer: answer.text.slice(0, 260),
+        },
+      };
+    }));
+    const earned = probeRuns.reduce((sum, item) => sum + item.earned, 0);
+    const possible = probeRuns.reduce((sum, item) => sum + item.possible, 0);
+    recallScore = possible > 0 ? Math.round((earned / possible) * 1000) / 10 : null;
+    probeResults.push(...probeRuns.map((item) => item.result));
+  }
+  return {
+    scenario: scenario.name,
+    algorithm: `${algorithm.name}@${algorithm.version}`,
+    totals,
+    finalSurfaceTokens: finalSnapshot.surfaceTokens,
+    finalTotalTokens: finalSnapshot.totalTokens,
+    contextWindow: scenario.contextWindow,
+    recallScore,
+    probeResults,
+    probeUsage,
+    safetyViolations,
+    events,
+    compactedLanguages: nodes
+      .filter((node) => node.kind === 'compaction-checkpoint')
+      .map((node) => node.text.match(/language="([^"]+)"/)?.[1] ?? 'unspecified'),
   };
 }
 
 async function main() {
   const args = new Set(process.argv.slice(2));
   const fast = args.has('--fast');
+  const fixturesOnly = args.has('--fixtures-only');
   const jsonOut = args.has('--json');
   const refreshBaselines = args.has('--refresh-baselines');
   const scenarioArgIdx = process.argv.indexOf('--scenario');
@@ -1218,9 +2161,24 @@ async function main() {
 
   const algoMod = await import(pathToFileURL(path.join(ALGO_DIR, 'index.ts')).href);
   const { DEFAULT_ALGORITHM_CONFIG } = await import(pathToFileURL(path.join(ALGO_DIR, 'contracts.ts')).href);
+  const prunerMod = await import(pathToFileURL(path.join(ALGO_DIR, 'pruner.ts')).href);
+  const memoryMod = await import(pathToFileURL(path.join(ALGO_DIR, 'memory.ts')).href);
   const candidate = algoMod.createCompactionAlgorithm();
   const noop = createNoopAlgorithm();
   const naive = createNaivePressureAlgorithm();
+  const prunerFixtures = runPrunerFixtures(
+    prunerMod.selectToolPrunes,
+    DEFAULT_ALGORITHM_CONFIG,
+  );
+  const algorithmFixtures = await runAlgorithmFixtures(
+    algoMod.createCompactionAlgorithm,
+    memoryMod.extractAndMergeMemory,
+    DEFAULT_ALGORITHM_CONFIG,
+  );
+  if (fixturesOnly) {
+    console.log(JSON.stringify({ prunerFixtures, algorithmFixtures }, null, 2));
+    return;
+  }
 
   const scenarios = buildScenarios().filter((s) => !onlyScenario || s.name === onlyScenario);
   if (scenarios.length === 0) {
@@ -1242,15 +2200,18 @@ async function main() {
   let cacheDirty = false;
   const report = [];
   for (const scenario of scenarios) {
+    const runner = scenario.longStepCount ? runLongTurnScenario : runScenario;
     let base = baselineCache[scenario.name]?.base;
     let naiveRes = baselineCache[scenario.name]?.naiveRes;
     if (!base || !naiveRes) {
-      base = await runScenario(scenario, noop, DEFAULT_ALGORITHM_CONFIG, { runProbes: !fast });
-      naiveRes = await runScenario(scenario, naive, DEFAULT_ALGORITHM_CONFIG, { runProbes: !fast });
+      const baselineOptions = { runProbes: false };
+      base = await runner(scenario, noop, DEFAULT_ALGORITHM_CONFIG, baselineOptions);
+      naiveRes = await runner(scenario, naive, DEFAULT_ALGORITHM_CONFIG, baselineOptions);
       baselineCache[scenario.name] = { base, naiveRes };
       cacheDirty = true;
     }
-    const cand = await runScenario(scenario, candidate, DEFAULT_ALGORITHM_CONFIG, { runProbes: !fast });
+    const scenarioConfig = { ...DEFAULT_ALGORITHM_CONFIG, ...(scenario.configOverrides ?? {}) };
+    const cand = await runner(scenario, candidate, scenarioConfig, { runProbes: !fast });
 
     const baseInput = base.totals.mainInputTokens;
     const candGrossAndAux = cand.totals.mainInputTokens + cand.totals.auxInputTokens + cand.totals.auxOutputTokens;
@@ -1270,13 +2231,13 @@ async function main() {
       baseline: {
         mainInputTokens: baseInput,
         finalSurfaceTokens: base.finalSurfaceTokens,
-        recallScore: base.recallScore,
+        recallScore: scenario.longStepCount ? null : base.recallScore,
       },
       naive: {
         netSavingsPct: naiveNetPct,
         effSavingsPct: naiveEffPct,
         finalSurfaceTokens: naiveRes.finalSurfaceTokens,
-        recallScore: naiveRes.recallScore,
+        recallScore: scenario.longStepCount ? null : naiveRes.recallScore,
         auxTokens: naiveRes.totals.auxInputTokens + naiveRes.totals.auxOutputTokens,
       },
       candidate: {
@@ -1292,8 +2253,11 @@ async function main() {
         compactions: cand.totals.compactions,
         prunes: cand.totals.prunes,
         recallScore: cand.recallScore,
+        probeUsage: cand.probeUsage,
         safetyViolations: cand.safetyViolations,
         probeResults: cand.probeResults,
+        compactionEvents: cand.events,
+        compactedLanguages: cand.compactedLanguages ?? [],
       },
     });
   }
@@ -1303,23 +2267,32 @@ async function main() {
     fs.writeFileSync(cacheFile, JSON.stringify(baselineCache, null, 2));
   }
 
-  const avgRecall = Math.round((report.reduce((s, r) => s + r.candidate.recallScore, 0) / report.length) * 10) / 10;
+  const measuredRecall = report
+    .map((scenario) => scenario.candidate.recallScore)
+    .filter((score) => typeof score === 'number' && Number.isFinite(score));
+  const avgRecall = measuredRecall.length > 0
+    ? Math.round((measuredRecall.reduce((sum, score) => sum + score, 0) / measuredRecall.length) * 10) / 10
+    : null;
   const avgNetPct = Math.round((report.reduce((s, r) => s + r.candidate.netSavingsPct, 0) / report.length) * 10) / 10;
   const avgEffPct = Math.round((report.reduce((s, r) => s + r.candidate.effSavingsPct, 0) / report.length) * 10) / 10;
   const totalViolations = report.reduce((s, r) => s + r.candidate.safetyViolations.length, 0);
   const compositeScore =
     totalViolations > 0
       ? 0
+      : avgRecall === null
+        ? null
       : Math.round((avgRecall * 0.55 + Math.max(0, avgNetPct) * 0.25 + Math.max(0, avgEffPct) * 0.2) * 10) / 10;
 
   const summary = {
-    mode: fast ? 'fast-dry-run' : 'full-live-group-free',
+    mode: fast ? 'fast-no-probes-live-summaries' : 'full-live-group-free',
     algorithm: `${candidate.name}@${candidate.version}`,
     avgRecallScore: avgRecall,
     avgNetTokenSavingsPct: avgNetPct,
     avgCacheAdjustedSavingsPct: avgEffPct,
     totalSafetyViolations: totalViolations,
     compositeScore,
+    prunerFixtures,
+    algorithmFixtures,
     scenarios: report,
   };
 

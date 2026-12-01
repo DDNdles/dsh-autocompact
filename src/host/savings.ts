@@ -305,7 +305,10 @@ export class SavingsTracker {
   }): CompactionRecord {
     const state = this.ensureSession(input.sessionId);
     const directTokensReduced = Math.max(0, input.shadowedTokens - input.replacementTokens);
-    const auxTotal = Math.max(0, input.auxUsage.inputTokens + input.auxUsage.outputTokens);
+    const auxTotal = Math.max(
+      0,
+      input.auxUsage.inputTokens + input.auxUsage.cachedTokens + input.auxUsage.outputTokens,
+    );
 
     const record: CompactionRecord = {
       id: randomUUID(),
@@ -359,7 +362,7 @@ export class SavingsTracker {
   }
 
   recordAuxOverheadOnly(sessionId: string, auxUsage: AuxLlmUsage): void {
-    const auxTotal = Math.max(0, auxUsage.inputTokens + auxUsage.outputTokens);
+    const auxTotal = Math.max(0, auxUsage.inputTokens + auxUsage.cachedTokens + auxUsage.outputTokens);
     if (auxTotal === 0) return;
     const state = this.ensureSession(sessionId);
     state.auxTokensSpent += auxTotal;

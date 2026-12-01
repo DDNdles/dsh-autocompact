@@ -149,6 +149,7 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     let pruneCount = 0;
     let directTokensReduced = 0;
     let activeReducedTokensPerStep = 0;
+    let auxTokensSpent = 0;
     let observedInputTokens = 0;
     let cumulativeInputTokensSaved = 0;
     let lastTime = Date.now();
@@ -191,6 +192,15 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
         const shadowed = Math.max(0, Number(ev.data?.shadowedTokenCount ?? 0));
         const replacement = estimateReplacement(s, 'user/message');
         const direct = Math.max(0, shadowed - replacement);
+        const summaryUsage = ev.data?.usage;
+        if (summaryUsage && typeof summaryUsage === 'object') {
+          const auxIn =
+            Number(summaryUsage.inputTokens ?? 0) +
+            Number(summaryUsage.cacheReadTokens ?? 0) +
+            Number(summaryUsage.cacheWriteTokens ?? 0);
+          const auxOut = Number(summaryUsage.outputTokens ?? 0);
+          auxTokensSpent += Math.max(0, auxIn + auxOut);
+        }
         compactionCount += 1;
         directTokensReduced += direct;
         activeReducedTokensPerStep += direct;
@@ -218,6 +228,7 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
         pruneCount,
         directTokensReduced,
         cumulativeInputTokensSaved,
+        auxTokensSpent,
         observedInputTokens,
         activeReducedTokensPerStep,
         currentSurfaceTokens: Number(measurement?.surfaceTokens ?? 0),
@@ -444,6 +455,10 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     const step = typeof payload.step === 'number' ? payload.step : 1;
     const incomingMessages = Array.isArray(payload.messages) ? payload.messages : [];
     const incomingUserText = incomingMessages
+      .filter((m: any) => {
+        const kind = m?.source?.kind;
+        return !kind || kind === 'user';
+      })
       .map((m: any) => flattenContentBlocks(m?.content))
       .filter(Boolean)
       .join('\n')
@@ -791,10 +806,10 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
           llm,
           signal,
         });
-        const summaryText =
-          plan.compactSpans[0]?.summaryText ||
-          plan.memoryState?.promptSection ||
-          'Compacted earlier conversation region.';
+        const summaryText = plan.compactSpans[0]?.summaryText?.trim() ?? '';
+        if (!summaryText) {
+          throw new ManualCompactionError('summary', 'Main model returned an empty compaction summary.');
+        }
         const regionPlan: CompactionPlan = {
           pruneToolResults: [],
           compactSpans: [

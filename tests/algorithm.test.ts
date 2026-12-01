@@ -9,9 +9,24 @@ import {
 } from '../src/algorithm/index.js';
 import { extractAndMergeMemory, renderCheckpointSummary } from '../src/algorithm/memory.js';
 
-const NOOP_LLM: LlmClient = {
+const MOCK_SUMMARY_LLM: LlmClient = {
+  async complete(req) {
+    const prompt = req.messages.map((m) => m.content).join('\n');
+    const isZh = /Write all summary prose in Chinese/i.test(prompt);
+    const pinnedMatch = prompt.match(/RB-9941-KILO/);
+    const text = isZh
+      ? `## 意图与进展\n保留关键上下文与文件记录${pinnedMatch ? '（RB-9941-KILO）' : ''}。`
+      : `## Summary\nCompleted prior work cleanly${pinnedMatch ? ' with rollback_token RB-9941-KILO' : ''}.`;
+    return {
+      text,
+      usage: { inputTokens: 120, outputTokens: 32, cachedTokens: 0 },
+    };
+  },
+};
+
+const FAILING_LLM: LlmClient = {
   async complete() {
-    throw new Error('LLM should not be called in deterministic unit test');
+    throw new Error('Primary LLM unavailable');
   },
 };
 
@@ -21,6 +36,7 @@ function makeNode(
   kind: SurfaceNode['kind'],
   turn: number,
   text: string,
+  extra: Partial<SurfaceNode> = {},
 ): SurfaceNode {
   return {
     seq,
@@ -31,10 +47,11 @@ function makeNode(
     text,
     safeCutBefore: true,
     safeCutAfter: true,
+    ...extra,
   };
 }
 
-describe('epoch-memory-compactor@2.0.0', () => {
+describe('epoch-memory-compactor@3.0.0', () => {
   it('supersedes short numeric values using word/domain boundaries without wiping unrelated numbers', () => {
     const nodes: SurfaceNode[] = [
       makeNode(1, 'system', 'system', 0, 'System prompt'),
@@ -87,10 +104,10 @@ describe('epoch-memory-compactor@2.0.0', () => {
     expect(summary).toContain('9443');
   });
 
-  it('exposes compact_context tool supporting pin and safe span compaction', async () => {
+  it('exposes compact_context tool supporting pin and main-LLM safe span compaction', async () => {
     const algo = createCompactionAlgorithm();
     expect(algo.name).toBe('epoch-memory-compactor');
-    expect(algo.version).toBe('2.0.0');
+    expect(algo.version).toBe('3.0.0');
 
     const tools = algo.getTools(DEFAULT_ALGORITHM_CONFIG);
     expect(tools.length).toBe(1);
@@ -117,18 +134,110 @@ describe('epoch-memory-compactor@2.0.0', () => {
 
     const pinRes = await tools[0].execute(
       { action: 'pin', key: 'rollback_token', value: 'RB-9941-KILO', category: 'decisions' },
-      { snapshot, config: DEFAULT_ALGORITHM_CONFIG, llm: NOOP_LLM },
+      { snapshot, config: DEFAULT_ALGORITHM_CONFIG, llm: MOCK_SUMMARY_LLM },
     );
     expect(pinRes.ok).toBe(true);
     expect(pinRes.plan?.memoryState?.promptSection).toContain('RB-9941-KILO');
 
     const compactRes = await tools[0].execute(
       { action: 'compact', startSeq: 2, endSeq: 3 },
-      { snapshot, memory: pinRes.plan?.memoryState, config: DEFAULT_ALGORITHM_CONFIG, llm: NOOP_LLM },
+      { snapshot, memory: pinRes.plan?.memoryState, config: DEFAULT_ALGORITHM_CONFIG, llm: MOCK_SUMMARY_LLM },
     );
     expect(compactRes.ok).toBe(true);
     expect(compactRes.plan?.compactSpans.length).toBe(1);
     expect(compactRes.plan?.compactSpans[0].summaryText).toContain('RB-9941-KILO');
+    expect(compactRes.plan?.auxUsage.calls).toBe(1);
+  });
+
+  it('fails fast without rule-based fallback when main LLM fails during manual compaction', async () => {
+    const algo = createCompactionAlgorithm();
+    const nodes: SurfaceNode[] = [
+      makeNode(1, 'system', 'system', 0, 'System'),
+      makeNode(2, 'user', 'user', 1, '请帮我分析一下构建失败的日志详情并记录关键路径。'.repeat(120), { sourceKind: 'user' }),
+      makeNode(3, 'assistant', 'assistant', 1, '已定位到报错和临时产物路径，准备下一步修复。'.repeat(120)),
+      makeNode(4, 'assistant', 'assistant', 1, '最后一条回答保持在热尾部。'),
+    ];
+    const totalTokens = nodes.reduce((s, n) => s + n.tokens, 0);
+    const snapshot: ConversationSnapshot = {
+      sessionId: 's-fail',
+      turn: 1,
+      step: 2,
+      nodes,
+      systemTokens: nodes[0].tokens,
+      toolsTokens: 100,
+      surfaceTokens: totalTokens,
+      totalTokens,
+      contextWindow: 128000,
+      pressureRatio: totalTokens / 128000,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 1,
+    };
+
+    await expect(
+      algo.onManualCompact({
+        snapshot,
+        config: DEFAULT_ALGORITHM_CONFIG,
+        llm: FAILING_LLM,
+      }),
+    ).rejects.toThrow(/Primary/);
+
+    const okPlan = await algo.onManualCompact({
+      snapshot,
+      config: DEFAULT_ALGORITHM_CONFIG,
+      llm: MOCK_SUMMARY_LLM,
+    });
+    expect(okPlan.compactSpans.length).toBe(1);
+    expect(okPlan.compactSpans[0].summaryText).toContain('language="zh"');
+    expect(okPlan.auxUsage.calls).toBeGreaterThanOrEqual(1);
+  });
+
+  it('preserves read/skill outputs and only prunes the newest cache-stable tool result group', async () => {
+    const algo = createCompactionAlgorithm();
+    const nodes: SurfaceNode[] = [
+      makeNode(1, 'system', 'system', 0, 'System'),
+      makeNode(2, 'user', 'user', 1, 'Inspect docs and shell logs', { sourceKind: 'user' }),
+      makeNode(3, 'assistant', 'assistant', 1, 'Reading skill and file', {
+        toolCalls: [
+          { callId: 'c-read', name: 'read', arguments: '{"path":"notes.txt"}' },
+          { callId: 'c-skill', name: 'skill', arguments: '{"name":"dsh-doc"}' },
+        ],
+        safeCutAfter: false,
+      }),
+      makeNode(4, 'tool', 'tool-result', 1, `<path>notes.txt</path>\n<content>\n1: ${'A'.repeat(4000)}\n</content>`, {
+        toolCallId: 'c-read',
+        toolName: 'read',
+        toolArgs: '{"path":"notes.txt"}',
+        safeCutBefore: false,
+      }),
+      makeNode(5, 'tool', 'tool-result', 1, `| Stage | Pct |\n|---|---|\n${'| impl | 35% |\n'.repeat(250)}`, {
+        toolCallId: 'c-skill',
+        toolName: 'skill',
+        toolArgs: '{"name":"dsh-doc"}',
+        safeCutBefore: false,
+      }),
+    ];
+    const totalTokens = nodes.reduce((s, n) => s + n.tokens, 0);
+    const plan = await algo.onPreStep({
+      snapshot: {
+        sessionId: 's-rtk',
+        turn: 1,
+        step: 2,
+        nodes,
+        systemTokens: 10,
+        toolsTokens: 100,
+        surfaceTokens: totalTokens,
+        totalTokens,
+        contextWindow: 128000,
+        pressureRatio: totalTokens / 128000,
+        compactionCount: 0,
+        turnsSinceLastCompaction: 1,
+      },
+      incomingUserText: '',
+      isNewUserTurn: false,
+      config: DEFAULT_ALGORITHM_CONFIG,
+      llm: MOCK_SUMMARY_LLM,
+    });
+    expect(plan.pruneToolResults).toEqual([]);
   });
 
   it('keeps getSystemGuidance constant across turns for KV prefix cache stability', () => {

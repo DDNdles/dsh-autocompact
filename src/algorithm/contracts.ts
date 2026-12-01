@@ -60,7 +60,10 @@ export interface SurfaceNode {
   toolCalls?: readonly SurfaceToolCall[];
   toolCallId?: string;
   toolName?: string;
+  toolArgs?: string;
   isToolError?: boolean;
+  /** Optional DSH message source kind (e.g. 'user', 'agent-instructions', 'runtime-context', 'skill-catalog', 'time-context', 'tool-jobs', 'compact-checkpoint'). */
+  sourceKind?: string;
   /** True iff cutting immediately before this node preserves tool-call/result pairing. */
   safeCutBefore: boolean;
   /** True iff cutting immediately after this node preserves tool-call/result pairing. */

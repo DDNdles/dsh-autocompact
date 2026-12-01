@@ -99,6 +99,42 @@ function mapSurfaceSeqTurns(session: any): Map<number, number> {
   return map;
 }
 
+function mapToolCallsById(session: any): Map<string, { name: string; arguments: string }> {
+  const map = new Map<string, { name: string; arguments: string }>();
+  const maxSeq = typeof session?.seq === 'number' ? session.seq : 0;
+  for (let s = 0; s < maxSeq; s += 1) {
+    const ev = session.eventAt?.(SessionSeq(s));
+    if (!ev) continue;
+    if (ev.type === 'tool/call') {
+      const callId = String(ev.data?.callId ?? '');
+      const name = String(ev.data?.name ?? ev.data?.toolName ?? '');
+      if (callId && name) {
+        const args =
+          typeof ev.data?.arguments === 'string'
+            ? ev.data.arguments
+            : JSON.stringify(ev.data?.arguments ?? {});
+        map.set(callId, { name, arguments: args });
+      }
+    } else if (ev.type === 'assistant/message') {
+      const msg = typeof session.deriveEventMessage === 'function' ? session.deriveEventMessage(ev) : ev.data?.message ?? ev.data;
+      for (const block of msg?.content ?? []) {
+        if (block?.type === 'tool-call') {
+          const callId = String(block.callId ?? block.id ?? '');
+          const name = String(block.name ?? '');
+          if (callId && name && !map.has(callId)) {
+            const args =
+              typeof block.arguments === 'string'
+                ? block.arguments
+                : JSON.stringify(block.arguments ?? {});
+            map.set(callId, { name, arguments: args });
+          }
+        }
+      }
+    }
+  }
+  return map;
+}
+
 function extractLastUsage(session: any): LlmTokenUsage | undefined {
   const maxSeq = typeof session?.seq === 'number' ? session.seq : 0;
   for (let s = maxSeq - 1; s >= 0; s -= 1) {
@@ -163,6 +199,7 @@ export async function buildConversationSnapshot(
   }
 
   const turnBySeq = mapSurfaceSeqTurns(session);
+  const toolCallById = mapToolCallsById(session);
   const surfaceSeqs: number[] = [...(session?.surface?.nodes ?? [])];
   const nodes: SurfaceNode[] = [];
 
@@ -180,7 +217,9 @@ export async function buildConversationSnapshot(
     let toolCalls: SurfaceToolCall[] | undefined;
     let toolCallId: string | undefined;
     let toolName: string | undefined;
+    let toolArgs: string | undefined;
     let isToolError: boolean | undefined;
+    let sourceKind: string | undefined;
 
     if (ev.type === 'system/message') {
       role = 'system';
@@ -192,12 +231,20 @@ export async function buildConversationSnapshot(
     } else if (ev.type === 'tool/result') {
       role = 'tool';
       kind = 'tool-result';
-      toolCallId = String(ev.data?.message?.source?.callId ?? ev.data?.callId ?? '');
-      toolName = String(ev.data?.message?.source?.toolName ?? ev.data?.toolName ?? '');
-      isToolError = Boolean(ev.data?.isError ?? ev.data?.error);
+      toolCallId = String(
+        ev.data?.message?.toolCallId ?? ev.data?.message?.source?.callId ?? ev.data?.callId ?? '',
+      );
+      const matchedCall = toolCallId ? toolCallById.get(toolCallId) : undefined;
+      toolName =
+        String(ev.data?.message?.source?.toolName ?? ev.data?.toolName ?? '') ||
+        matchedCall?.name ||
+        '';
+      toolArgs = matchedCall?.arguments;
+      isToolError = Boolean(ev.data?.message?.isError ?? ev.data?.isError ?? ev.data?.error);
     } else if (ev.type === 'user/message') {
       role = 'user';
       const source = ev.data?.source ?? msg?.source;
+      sourceKind = typeof source?.kind === 'string' ? source.kind : undefined;
       kind = source && isCompactCheckpointSource(source) ? 'compaction-checkpoint' : 'user';
     } else {
       role = msg?.role === 'assistant' ? 'assistant' : msg?.role === 'system' ? 'system' : 'user';
@@ -217,12 +264,14 @@ export async function buildConversationSnapshot(
       ...(toolCalls ? { toolCalls } : {}),
       ...(toolCallId ? { toolCallId } : {}),
       ...(toolName ? { toolName } : {}),
+      ...(toolArgs ? { toolArgs } : {}),
       ...(isToolError !== undefined ? { isToolError } : {}),
+      ...(sourceKind ? { sourceKind } : {}),
       safeCutBefore,
       safeCutAfter,
       alreadyPruned:
         (typeof ev.surfaceOp === 'object' && ev.surfaceOp?.op === 'replace') ||
-        /\[(?:\.\.\.\s*tool result|pruned\s+(?:\d+\s+noisy lines|tool result))/i.test(text),
+        /\[(?:\.\.\.\s*tool result|pruned\s+(?:\d+\s+noisy lines|tool result)|condensed\s+by\s+dsh-autocompact)/i.test(text),
       timestampMs: typeof ev.time === 'number' ? ev.time : undefined,
     });
   }
@@ -499,6 +548,15 @@ export function executeCompactionPlan(
     let summaryEvent: any;
     let endEvent: any;
     const summaryBlocks = [{ type: 'text', text: span.summaryText.trim() }];
+    const auxUsage = plan.auxUsage;
+    const summaryUsage =
+      auxUsage && (auxUsage.inputTokens > 0 || auxUsage.outputTokens > 0)
+        ? {
+            inputTokens: auxUsage.inputTokens,
+            outputTokens: auxUsage.outputTokens,
+            ...(auxUsage.cachedTokens > 0 ? { cacheReadTokens: auxUsage.cachedTokens } : {}),
+          }
+        : undefined;
     try {
       summaryEvent = session.append('compaction/summary', {
         compactionId,
@@ -509,6 +567,7 @@ export function executeCompactionPlan(
         shadowedTokenCount: shadowedHeuristicTokens,
         provider,
         model,
+        ...(summaryUsage ? { usage: summaryUsage } : {}),
       });
 
       session.append('user/message', checkpointMessage, {

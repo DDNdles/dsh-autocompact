@@ -66,6 +66,7 @@ function createFakeSession() {
   session.append('turn/start', { turn: 1 });
   session.append('user/message', {
     role: 'user',
+    source: { kind: 'user' },
     content: [
       {
         type: 'text',
@@ -78,20 +79,26 @@ function createFakeSession() {
       role: 'assistant',
       content: [
         { type: 'text', text: 'Checking logs and analyzing stack frames carefully. '.repeat(15) },
-        { type: 'tool-call', callId: 'c1', name: 'read_logs', arguments: '{}' },
+        { type: 'tool-call', callId: 'c1', name: 'read_logs', arguments: '{"file":"app.log"}' },
       ],
     },
+  });
+  session.append('tool/call', {
+    callId: 'c1',
+    name: 'read_logs',
+    arguments: '{"file":"app.log"}',
   });
   session.append(
     'tool/result',
     {
       message: {
         role: 'tool',
+        toolCallId: 'c1',
         content: [{ type: 'text', text: 'LOG LINE\n'.repeat(600) }],
-        source: { callId: 'c1', toolName: 'read_logs' },
+        source: { kind: 'tool', callId: 'c1' },
       },
     },
-    { surfaceOp: 'append', sourceEventSeqs: [3] },
+    { surfaceOp: 'append', sourceEventSeqs: [4] },
   );
   session.append('assistant/message', {
     message: {
@@ -154,6 +161,9 @@ describe('DSH adapter', () => {
     expect(assistantCall?.safeCutAfter).toBe(false);
     expect(toolResult?.safeCutBefore).toBe(false);
     expect(toolResult?.safeCutAfter).toBe(true);
+    expect(toolResult?.toolName).toBe('read_logs');
+    expect(toolResult?.toolArgs).toBe('{"file":"app.log"}');
+    expect(snap.nodes[1]?.sourceKind).toBe('user');
 
     // Execute a plan containing 1 prune + 1 invalid cut (should be safely skipped) + 1 valid span compaction
     const plan: CompactionPlan = {

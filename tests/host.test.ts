@@ -191,7 +191,15 @@ describe('dsh-autocompact host plugin', () => {
           time: 1002,
           data: { usage: { inputTokens: 1000, cacheReadTokens: 9000, cacheWriteTokens: 0 } },
         },
-        { seq: 3, type: 'compaction/summary', time: 2000, data: { shadowedTokenCount: 50000 } },
+        {
+          seq: 3,
+          type: 'compaction/summary',
+          time: 2000,
+          data: {
+            shadowedTokenCount: 50000,
+            usage: { inputTokens: 1500, cacheReadTokens: 500, outputTokens: 200 },
+          },
+        },
         {
           seq: 4,
           type: 'user/message',
@@ -226,7 +234,8 @@ describe('dsh-autocompact host plugin', () => {
       expect(statsRes.value.session.directTokensReduced).toBeGreaterThan(50000);
       expect(statsRes.value.session.cumulativeInputTokensSaved).toBeGreaterThan(50000);
       expect(statsRes.value.session.observedInputTokens).toBe(20000);
-      expect(statsRes.value.session.netTokensSaved).toBeGreaterThan(50000);
+      expect(statsRes.value.session.auxTokensSpent).toBe(2200);
+      expect(statsRes.value.session.netTokensSaved).toBeGreaterThan(48000);
     } finally {
       host.dispose();
       await fs.rm(dir, { recursive: true, force: true });
