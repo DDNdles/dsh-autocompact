@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import de from '../../locale/de.json' with { type: 'json' };
 import en from '../../locale/en.json' with { type: 'json' };
@@ -9,7 +9,6 @@ import pt from '../../locale/pt.json' with { type: 'json' };
 import ru from '../../locale/ru.json' with { type: 'json' };
 import zh from '../../locale/zh.json' with { type: 'json' };
 import { flattenDictionary } from './locale.js';
-import { SavingsPanel } from './panel.js';
 import { rpc } from './rpc.js';
 import { AutocompactSettingsSection } from './settings.js';
 import { UsageDialogBridge } from './usage-bridge.js';
@@ -18,10 +17,8 @@ export { RemoteCallError, rpc } from './rpc.js';
 
 const NS = 'dsh-autocompact';
 const PLUGIN_ID = 'dsh-autocompact';
-const TAB_ID = 'dsh-autocompact-panel';
-const TAB_KIND = 'dshAutocompactPanel';
 
-export const inject = ['connection', 'locale', 'slots', 'sidebarRight', 'sidebarRightTabs'];
+export const inject = ['connection', 'locale', 'slots'];
 
 interface StoreState {
   value?: any;
@@ -158,12 +155,6 @@ function useAutocompactStats(ctx: any, sessionId: string) {
   return { ...state, refresh: async () => store?.refresh() };
 }
 
-function openSavingsSidebar(ctx: any, sessionId: string) {
-  ctx?.sidebarRight?.openTab?.(TAB_KIND, {
-    params: sessionId ? { sessionId } : {},
-  });
-}
-
 function ComposerUsageBridgeContainer(props: any) {
   const sessionId = typeof props.sessionId === 'string' ? props.sessionId : '';
   const { value } = useAutocompactStats(props.ctx, sessionId);
@@ -172,77 +163,22 @@ function ComposerUsageBridgeContainer(props: any) {
     <UsageDialogBridge
       sessionId={sessionId}
       session={value?.session}
-      global={value?.global}
       enabled={showInUsage}
       t={props.t}
-      onOpenPanel={() => openSavingsSidebar(props.ctx, sessionId)}
     />
-  );
-}
-
-function SidebarTabContainer(props: any) {
-  const tabInfo = typeof props.useTabInfo === 'function' ? props.useTabInfo() : undefined;
-  const paramSessionId = tabInfo?.tab?.navigation?.params?.sessionId;
-  const sessionId =
-    typeof paramSessionId === 'string' && paramSessionId
-      ? paramSessionId
-      : typeof props.sessionId === 'string'
-        ? props.sessionId
-        : '';
-  const { value, loading, error, refresh } = useAutocompactStats(props.ctx, sessionId);
-
-  const onCompactNow = useCallback(
-    async (instruction?: string) => {
-      await rpc(props.ctx, sessionId, 'compactNow', instruction ? { instruction } : {});
-      await refresh();
-    },
-    [props.ctx, sessionId, refresh],
-  );
-
-  const onResetStats = useCallback(async () => {
-    await rpc(props.ctx, sessionId, 'resetStats', {});
-    await refresh();
-  }, [props.ctx, sessionId, refresh]);
-
-  return (
-    <SavingsPanel
-      sessionId={sessionId}
-      session={value?.session}
-      global={value?.global}
-      algorithm={value?.algorithm}
-      loading={loading}
-      error={error}
-      t={props.t}
-      onCompactNow={onCompactNow}
-      onResetStats={onResetStats}
-      onRefresh={refresh}
-    />
-  );
-}
-
-function SidebarTabTitle(props: any) {
-  return (
-    <span className="dac-tab-title">
-      <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-      {props.t('tab.title')}
-    </span>
   );
 }
 
 const CSS = `
 .dac,
-.dac-dock,
-.dac-panel,
 .dac-settings-host {
   --dac-bg: var(--dsw-alias-bg-base, #141416);
-  --dac-panel: var(--dsw-alias-markdown-code-block, var(--dsw-alias-bg-layer-1, #19191d));
   --dac-card-bg: var(--dsw-alias-bg-layer-1, #19191d);
   --dac-surface: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-2, #242429));
   --dac-surface-hover: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
   --dac-border: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
   --dac-text: var(--dsw-alias-label-primary, #f4f4f5);
   --dac-text-subtle: var(--dsw-alias-label-secondary, #a1a1aa);
-  --dac-text-subtlest: var(--dsw-alias-label-tertiary, #71717a);
   --dac-success: var(--dsw-alias-state-success-primary, #30a46c);
   --dac-danger: var(--dsw-alias-state-error-primary, #ef4444);
   --dac-accent: var(--dsw-alias-state-business-primary, #4d6bfe);
@@ -251,59 +187,14 @@ const CSS = `
 :where(.dac button,.dac input,.dac select){font:inherit;color:inherit}
 .dac button{cursor:pointer}.dac button:disabled{cursor:default;opacity:.48}
 .dac button:focus-visible,.dac input:focus-visible{outline:2px solid var(--dac-accent);outline-offset:2px}
-.dac-num{font-variant-numeric:tabular-nums}
-.dac-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
 .dac-usage-section{margin-top:10px}
 .dac-usage-rule{border-top:.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));margin-bottom:10px}
 .dac-usage-details{color:var(--dsw-alias-label-tertiary,#71717a);display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:6px 16px;margin:0;font-size:12px;line-height:18px}
 .dac-usage-details dt,.dac-usage-details dd{min-width:0;margin:0}
 .dac-usage-details dd{color:var(--dsw-alias-label-secondary,#52525b);font-variant-numeric:tabular-nums;text-align:right}
 .dac-usage-details dd.dac-usage-saved{color:var(--dsw-alias-state-success-primary,#16a34a);font-weight:500}
-.dac-usage-footer{margin-top:8px;display:flex;justify-content:flex-end}
-.dac-usage-link{border:0;background:transparent;padding:0;font:inherit;font-size:11.5px;line-height:16px;color:var(--dsw-alias-state-business-primary,#1f5fc9);cursor:pointer}
-.dac-usage-link:hover{text-decoration:underline}
-.dac-panel{height:100%;overflow:auto;box-sizing:border-box;padding:14px 16px 24px;display:flex;flex-direction:column;gap:14px;background:var(--dac-bg)}
-.dac-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.dac-panel-title{display:flex;align-items:center;gap:8px;min-width:0}
-.dac-brand-icon{width:26px;height:26px;display:grid;place-items:center;border-radius:7px;color:var(--dac-accent);background:color-mix(in srgb,var(--dac-accent) 12%,transparent);flex:none}
-.dac-panel-title h2{margin:0;font-size:15px;font-weight:620}
-.dac-panel-actions{display:flex;gap:6px}
-.dac-icon-btn{width:28px;height:28px;display:grid;place-items:center;border:.5px solid var(--dac-border);border-radius:6px;background:transparent;color:var(--dac-text)}
-.dac-icon-btn:hover:not(:disabled){background:var(--dac-surface-hover)}
-.dac-hero{border:.5px solid color-mix(in srgb,var(--dac-success) 38%,var(--dac-border));border-radius:var(--dsw-radius-lg,10px);padding:14px;background:color-mix(in srgb,var(--dac-success) 7%,var(--dac-card-bg))}
-.dac-hero-label{font-size:12px;color:var(--dac-text-subtle);font-weight:500}
-.dac-hero-value{display:flex;align-items:baseline;gap:6px;margin-top:4px;font-size:26px;font-weight:700}
-.dac-hero-value small{font-size:12px;font-weight:500;color:var(--dac-text-subtle);font-family:inherit}
-.dac-hero-rate{font-size:12px;font-weight:600;padding:1px 7px;border-radius:9999px;background:color-mix(in srgb,var(--dac-success) 16%,transparent);color:var(--dac-success)}
-.dac-hero-sub{margin-top:6px;font-size:12px;color:var(--dac-text-subtle)}
-.dac-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.dac-metric{border:.5px solid var(--dac-border);border-radius:var(--dsw-radius-md,8px);padding:9px 10px;background:var(--dac-card-bg);display:flex;flex-direction:column;gap:2px}
-.dac-metric-label{font-size:11.5px;color:var(--dac-text-subtle)}
-.dac-metric-value{font-size:15px;font-weight:620}
-.dac-section{display:flex;flex-direction:column;gap:7px}
-.dac-section-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:var(--dac-text-subtle)}
-.dac-pressure-bar{height:6px;border-radius:9999px;background:var(--dac-surface);overflow:hidden}
-.dac-pressure-bar span{display:block;height:100%;border-radius:9999px;background:var(--dac-accent)}
-.dac-manual-row{display:flex;gap:6px}
-.dac-input{box-sizing:border-box;flex:1;min-width:0;border:.5px solid var(--dac-border);border-radius:var(--dsw-radius-md,8px);background:var(--dac-bg);color:var(--dac-text);padding:6px 10px;font-size:12.5px;outline:none}
-.dac-input:focus{border-color:var(--dac-accent)}
-.dac-btn{display:inline-flex;align-items:center;justify-content:center;min-height:32px;border:.5px solid var(--dac-border);border-radius:var(--dsw-radius-md,8px);padding:5px 11px;font-size:12.5px;font-weight:500;background:var(--dac-card-bg);color:var(--dac-text)}
-.dac-btn-primary{background:var(--dsw-alias-brand-primary,var(--dac-accent));color:var(--dsw-alias-label-primary-foreground,#fff);border-color:transparent}
-.dac-memory-pre{margin:0;padding:10px;border:.5px solid var(--dac-border);border-radius:var(--dsw-radius-md,8px);background:var(--dac-panel);white-space:pre-wrap;overflow:auto;max-height:200px;font:11.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}
-.dac-event-list{display:flex;flex-direction:column;gap:8px}
-.dac-event-row{border:.5px solid var(--dac-border);border-radius:var(--dsw-radius-md,8px);padding:9px 10px;background:var(--dac-card-bg);display:flex;flex-direction:column;gap:5px}
-.dac-event-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600}
-.dac-event-kind{display:inline-flex;align-items:center;gap:5px}
-.dac-event-saved{color:var(--dac-success);font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.dac-event-bar{height:4px;border-radius:9999px;background:color-mix(in srgb,var(--dac-success) 20%,transparent);overflow:hidden}
-.dac-event-bar-kept{display:block;height:100%;background:var(--dac-accent)}
-.dac-event-meta{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--dac-text-subtle)}
 .dac-message{padding:9px 11px;border:.5px solid var(--dac-border);border-radius:var(--dsw-radius-md,8px);color:var(--dac-text-subtle);font-size:12.5px}
 .dac-message[data-kind=error]{color:var(--dac-danger);border-color:color-mix(in srgb,var(--dac-danger) 40%,var(--dac-border))}
-.dac-message[data-kind=success]{color:var(--dac-success);border-color:color-mix(in srgb,var(--dac-success) 40%,var(--dac-border))}
-.dac-empty{height:100%;min-height:160px;display:grid;place-items:center;text-align:center;color:var(--dac-text-subtle);padding:24px}
-.dac-empty strong{color:var(--dac-text);font-size:14px}
-.dac-empty-inline{padding:12px;text-align:center;color:var(--dac-text-subtle);font-size:12px;border:.5px dashed var(--dac-border);border-radius:var(--dsw-radius-md,8px)}
 .dac-status{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;color:var(--dac-text-subtle)}
 .dac-status[data-state=completed]{color:var(--dac-success)}
 .dac-settings{width:100%;max-width:760px;display:flex;flex-direction:column;gap:14px;color:var(--dac-text)}
@@ -392,50 +283,6 @@ export function apply(ctx: any) {
         ),
       ),
     'dsh-autocompact: token usage dialog bridge',
-  );
-
-  // Right-sidebar detailed token savings & memory tab
-  ctx.effect(
-    () =>
-      ctx.sidebarRightTabs.register({
-        id: TAB_ID,
-        kind: TAB_KIND,
-        priority: 'extension',
-        title: () => t('tab.title'),
-      }),
-    'dsh-autocompact: sidebar tab type',
-  );
-
-  ctx.effect(
-    () =>
-      ctx.slots.inject('sidebar.right.pane.tab', () =>
-        ctx.slots.register(
-          {
-            name: 'sidebar.right.pane.tab',
-            key: TAB_ID,
-            locale: NS,
-            inject: () => ({ ctx, t }),
-          },
-          SidebarTabContainer,
-        ),
-      ),
-    'dsh-autocompact: sidebar tab body',
-  );
-
-  ctx.effect(
-    () =>
-      ctx.slots.inject('sidebar.right.pane.tab.title', () =>
-        ctx.slots.register(
-          {
-            name: 'sidebar.right.pane.tab.title',
-            key: TAB_ID,
-            locale: NS,
-            inject: () => ({ t }),
-          },
-          SidebarTabTitle,
-        ),
-      ),
-    'dsh-autocompact: sidebar tab title',
   );
 
   // Native DSH Settings section

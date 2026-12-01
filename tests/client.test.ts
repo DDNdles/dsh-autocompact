@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { flattenDictionary, formatPercent, formatTokens } from '../src/client/locale.js';
 import { syncUsageSavingsDialog } from '../src/client/usage-bridge.js';
 
@@ -105,7 +105,6 @@ describe('dsh-autocompact client & manifest', () => {
     } as unknown as Document;
 
     const t = (key: string) => key;
-    const onOpenPanel = vi.fn();
 
     const first = syncUsageSavingsDialog({
       sessionId: 'sess-1',
@@ -118,11 +117,9 @@ describe('dsh-autocompact client & manifest', () => {
         compactionCount: 1,
         pruneCount: 2,
       } as any,
-      global: { totalNetTokensSaved: 12000 } as any,
       enabled: true,
       isOpen: true,
       t,
-      onOpenPanel,
       doc: mockDoc,
     });
     expect(first).toBe(true);
@@ -130,6 +127,18 @@ describe('dsh-autocompact client & manifest', () => {
     const injected = panel.children.find((c) => c.attrs.get('data-dac-usage-savings') === 'sess-1');
     expect(injected).toBeDefined();
     expect(injected!.replaceCount).toBe(1);
+
+    // Must NOT render lifetime row or blue detail link button in the frontend dialog
+    const allTexts: string[] = [];
+    const walk = (node: MockEl) => {
+      if (node.textContent) allTexts.push(node.textContent);
+      expect(node.tagName).not.toBe('button');
+      for (const child of node.children) walk(child);
+    };
+    walk(injected!);
+    expect(allTexts).toContain('usage.saved');
+    expect(allTexts).not.toContain('usage.lifetime');
+    expect(allTexts).not.toContain('usage.openDetail');
 
     // Calling again with identical data MUST NOT touch the DOM (prevents MutationObserver infinite loop)
     const second = syncUsageSavingsDialog({
@@ -143,11 +152,9 @@ describe('dsh-autocompact client & manifest', () => {
         compactionCount: 1,
         pruneCount: 2,
       } as any,
-      global: { totalNetTokensSaved: 12000 } as any,
       enabled: true,
       isOpen: true,
       t,
-      onOpenPanel,
       doc: mockDoc,
     });
     expect(second).toBe(false);
@@ -159,7 +166,6 @@ describe('dsh-autocompact client & manifest', () => {
       enabled: true,
       isOpen: false,
       t,
-      onOpenPanel,
       doc: mockDoc,
     });
     expect(closed).toBe(true);
@@ -170,7 +176,6 @@ describe('dsh-autocompact client & manifest', () => {
         enabled: true,
         isOpen: false,
         t,
-        onOpenPanel,
         doc: mockDoc,
       }),
     ).toBe(false);

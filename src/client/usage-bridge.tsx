@@ -1,16 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { formatPercent } from './locale.js';
-import type { GlobalSavingsSummary, SessionSavingsSnapshot } from '../host/savings.js';
+import type { SessionSavingsSnapshot } from '../host/savings.js';
 
 type Translator = (key: string, params?: Record<string, unknown>) => string;
 
 export interface UsageDialogBridgeProps {
   sessionId: string;
   session?: SessionSavingsSnapshot;
-  global?: GlobalSavingsSummary;
   enabled?: boolean;
   t: Translator;
-  onOpenPanel: () => void;
 }
 
 const SECTION_ATTR = 'data-dac-usage-savings';
@@ -64,11 +62,9 @@ export function isOwnedMutationRecord(record: MutationRecord): boolean {
 export interface UsageSavingsSyncInput {
   sessionId: string;
   session?: SessionSavingsSnapshot;
-  global?: GlobalSavingsSummary;
   enabled: boolean;
   isOpen: boolean;
   t: Translator;
-  onOpenPanel: () => void;
   doc?: Document;
 }
 
@@ -80,11 +76,9 @@ export interface UsageSavingsSyncInput {
 export function syncUsageSavingsDialog({
   sessionId,
   session,
-  global,
   enabled,
   isOpen,
   t,
-  onOpenPanel,
   doc = document,
 }: UsageSavingsSyncInput): boolean {
   const removeOwnedSection = (): boolean => {
@@ -108,13 +102,10 @@ export function syncUsageSavingsDialog({
   const ratePct = session?.savingsRatePct ?? 0;
   const compactions = session?.compactionCount ?? 0;
   const prunes = session?.pruneCount ?? 0;
-  const lifetimeSaved = Math.max(0, Math.round(global?.totalNetTokensSaved ?? 0));
 
   const savedLabel = t('usage.saved');
   const breakdownLabel = t('usage.breakdown');
   const actionsLabel = t('usage.actions');
-  const lifetimeLabel = t('usage.lifetime');
-  const openDetailLabel = t('usage.openDetail');
 
   const savedText =
     netSaved > 0 && ratePct > 0
@@ -131,9 +122,6 @@ export function syncUsageSavingsDialog({
     actionsLabel,
     compactions,
     prunes,
-    lifetimeLabel,
-    lifetimeSaved,
-    openDetailLabel,
   ]);
 
   let container = panel.querySelector<HTMLDivElement>(`[${SECTION_ATTR}]`);
@@ -175,23 +163,7 @@ export function syncUsageSavingsDialog({
     appendRow(doc, dl, actionsLabel, `${compactions} / ${prunes}`);
   }
 
-  if (lifetimeSaved > 0 && lifetimeSaved !== netSaved) {
-    appendRow(doc, dl, lifetimeLabel, formatExactTok(lifetimeSaved));
-  }
-
-  const footer = doc.createElement('div');
-  footer.className = 'dac-usage-footer';
-  const detailBtn = doc.createElement('button');
-  detailBtn.type = 'button';
-  detailBtn.className = 'dac-usage-link';
-  detailBtn.textContent = openDetailLabel;
-  detailBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
-    onOpenPanel();
-  });
-  footer.append(detailBtn);
-
-  container.replaceChildren(rule, dl, footer);
+  container.replaceChildren(rule, dl);
   return true;
 }
 
@@ -204,14 +176,10 @@ export function syncUsageSavingsDialog({
 export function UsageDialogBridge({
   sessionId,
   session,
-  global,
   enabled = true,
   t,
-  onOpenPanel,
 }: UsageDialogBridgeProps) {
   const markerRef = useRef<HTMLSpanElement | null>(null);
-  const openPanelRef = useRef(onOpenPanel);
-  openPanelRef.current = onOpenPanel;
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
@@ -262,17 +230,9 @@ export function UsageDialogBridge({
         syncUsageSavingsDialog({
           sessionId,
           session,
-          global,
           enabled,
           isOpen: open,
           t,
-          onOpenPanel: () => {
-            openPanelRef.current();
-            const expandedBtn = getDock()?.querySelector<HTMLButtonElement>(
-              '[data-composer-stat="usage"] button[aria-expanded="true"]',
-            );
-            expandedBtn?.click();
-          },
           doc: document,
         });
       } finally {
@@ -332,7 +292,6 @@ export function UsageDialogBridge({
     session?.savingsRatePct,
     session?.compactionCount,
     session?.pruneCount,
-    global?.totalNetTokensSaved,
     t,
   ]);
 

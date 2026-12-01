@@ -1,6 +1,6 @@
 {
   "name": "dsh-autocompact",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "Automatic context compaction, memory enhancement, and live token-savings telemetry for DeepSeek Harness",
   "icon": "./icon.svg",
@@ -72,7 +72,6 @@
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-chat",
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-sidebar-right",
         "@deepseek-ai/dsh-client-ui-settings"
       ]
     }

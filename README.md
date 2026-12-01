@@ -40,8 +40,8 @@
 | --- | --- | --- |
 | **宿主适配** | `src/host/index.ts` + `adapter.ts` | 接入 `agent/pre-step`、`agent/request-error`、`session/event`、`systemPrompt`、`/autocompact` 与 `compact_context`，严格执行 DSH 原生压缩协议 |
 | **核心算法** | `src/algorithm/`（`epoch-memory-compactor@2.0.0`） | 零依赖纯 TypeScript 实现：即时工具出力去噪、任务边界检测、上下文压力调度、跨纪元记忆账本与纠错覆盖 |
-| **省流计量** | `src/host/savings.ts` + `rpc.ts` | 实时计算单次直接裁剪、多轮复利输入节省、辅助消耗与净省 Token，持久化至 `~/.dsh/dsh-autocompact/stats.json` 并通过 Typert RPC 推送前端 |
-| **原生界面** | 原生 Token 用量集成 + 右侧详情面板 + 原生设置页 | 零侵入融入原生「Token 用量」详情、右侧边栏与原生设置页，完整继承 DSH 明/暗主题与 8 门界面语言 |
+| **省流计量** | `src/host/savings.ts` + `rpc.ts` | 实时计算单次直接裁剪、多轮复利输入节省、辅助消耗与净省 Token，持久化至 `~/.dsh/dsh-autocompact/stats.json`，并保留 `dshAutocompact/getGlobalStats` 全会话汇总接口 |
+| **原生界面** | 原生 Token 用量集成 + 原生设置页 | 零侵入融入原生「Token 用量」详情与原生设置页，不增加多余胶囊或侧边栏，完整继承 DSH 明/暗主题与 8 门界面语言 |
 
 <img alt="02" src=".github/assets/route-02.svg" width="100%" />
 
@@ -87,13 +87,13 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **Desktop 客户端安装**
 
 ```powershell
-dsh plugin --profile desktop add "file:$env:USERPROFILE\.dsh\plugin-cache\dsh-autocompact-0.1.2.tgz"
+dsh plugin --profile desktop add "file:$env:USERPROFILE\.dsh\plugin-cache\dsh-autocompact-0.1.5.tgz"
 ```
 
 **CLI / Web Profile 安装**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.1.2.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.1.5.tgz
 ```
 
 重启客户端后即可自动生效：
@@ -106,8 +106,8 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.1.2.tgz
 
 | 界面 / 能力 | 位置 | 特性说明 |
 | --- | --- | --- |
-| **原生 Token 用量集成** | 底部「Token 用量」浮层 | 不增加额外顶部胶囊，直接在原生「Token 用量」详情中展示自动压缩已省 Token、直减/复利分解与累计省流，并可一键打开右侧详情页 |
-| **省流与记忆面板** | 右侧边栏 Tab | 展示净省 Token、历史累计节省、单次直减 vs 多轮复利节省、上下文占用进度条、记忆快照与历史记录，支持手动定向压缩 |
+| **原生 Token 用量集成** | 底部「Token 用量」浮层 | 不增加额外顶部胶囊或右侧栏，直接在原生「Token 用量」详情中展示当前会话自动压缩已省 Token、直减/复利分解与压缩/剪枝次数 |
+| **全会话省流统计接口** | `dshAutocompact/getGlobalStats` | 后端持续持久化所有会话累计省流数据（`~/.dsh/dsh-autocompact/stats.json`），供 RPC 与 `/autocompact status` 查询，前端界面保持极简不展示 |
 | **原生设置页** | 设置 → 自动压缩 | 仿原生卡片布局与策略选择器，快速切换保守/均衡/激进模式及 4 项算法开关 |
 | **模型自控工具** | Agent 工具列表 | 向模型暴露 `compact_context`，支持在阶段节点主动折叠安全区间或钉选核心记忆事实 |
 
@@ -120,7 +120,7 @@ dsh-autocompact/
 ├── src/
 │   ├── algorithm/                # 独立零依赖压缩算法：contracts / pruner / memory / index / lab 评测
 │   ├── host/                     # Cordis 宿主入口、DSH 压缩协议适配、省流计量、设置存储与 Typert RPC
-│   └── client/                   # 前端组件：省流胶囊、右侧详情面板、原生设置页与 8 语国际化
+│   └── client/                   # 前端组件：原生 Token 用量省流桥接、原生设置页与 8 语国际化
 ├── locale/                       # 8 门 DSH 界面语言包（zh / en / ja / de / es / fr / pt / ru）
 ├── docs/                         # DSH 插件详情页文档与矢量预览图（DETAIL.zh.md / DETAIL.md / preview*.svg）
 ├── scripts/                      # esbuild 无 sourcemap 双端构建脚本
