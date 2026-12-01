@@ -362,6 +362,7 @@ export function executeCompactionPlan(
   const skippedReasons: string[] = [];
   let totalShadowedTokens = 0;
   let totalReplacementTokens = 0;
+  const prunedSeqMap = new Map<number, number>();
 
   // 1. Native tool-result prunes (strictly compatible with dsh-token-meter claim protocol)
   for (const prune of plan.pruneToolResults ?? []) {
@@ -392,7 +393,7 @@ export function executeCompactionPlan(
       shadowedSeqs: [prune.seq],
       shadowedTokenCount: shadowedTokens,
     });
-    session.append(
+    const replacementEv = session.append(
       'tool/result',
       {
         ...ev.data,
@@ -403,6 +404,9 @@ export function executeCompactionPlan(
         sourceEventSeqs: [prune.seq],
       },
     );
+    if (typeof replacementEv?.seq === 'number') {
+      prunedSeqMap.set(prune.seq, replacementEv.seq);
+    }
 
     applied.push({
       kind: 'prune',
@@ -424,11 +428,13 @@ export function executeCompactionPlan(
       skippedReasons.push('compaction lock already active');
       break;
     }
+    const resolvedStart = prunedSeqMap.get(span.startSeq) ?? span.startSeq;
+    const resolvedEnd = prunedSeqMap.get(span.endSeq) ?? span.endSeq;
     const surfaceNodes: number[] = [...(session.surface?.nodes ?? [])];
-    const startIdx = surfaceNodes.indexOf(span.startSeq);
-    const endIdx = surfaceNodes.indexOf(span.endSeq);
+    const startIdx = surfaceNodes.indexOf(resolvedStart);
+    const endIdx = surfaceNodes.indexOf(resolvedEnd);
     if (startIdx === -1 || endIdx === -1 || startIdx > endIdx) {
-      skippedReasons.push(`span ${span.startSeq}-${span.endSeq} not valid on current surface`);
+      skippedReasons.push(`span ${resolvedStart}-${resolvedEnd} not valid on current surface`);
       continue;
     }
     const firstEvent = session.eventAt(surfaceNodes[startIdx]);
@@ -492,7 +498,7 @@ export function executeCompactionPlan(
         compactionId,
         ...(options.sourceCommandId ? { sourceCommandId: options.sourceCommandId } : {}),
         summary: summaryBlocks,
-        shadowedRange: { start: span.startSeq, end: span.endSeq },
+        shadowedRange: { start: resolvedStart, end: resolvedEnd },
         shadowedSeqs: [...shadowedSeqs],
         shadowedTokenCount: shadowedHeuristicTokens,
         provider,
@@ -500,7 +506,7 @@ export function executeCompactionPlan(
       });
 
       session.append('user/message', checkpointMessage, {
-        surfaceOp: { op: 'replace', startSeq: span.startSeq, endSeq: span.endSeq },
+        surfaceOp: { op: 'replace', startSeq: resolvedStart, endSeq: resolvedEnd },
         sourceEventSeqs: [startEvent.seq, summaryEvent.seq, ...shadowedSeqs],
       });
 

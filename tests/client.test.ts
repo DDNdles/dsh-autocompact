@@ -1,0 +1,44 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { flattenDictionary, formatPercent, formatTokens } from '../src/client/locale.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+describe('dsh-autocompact client & manifest', () => {
+  it('formats token counts and percentages cleanly', () => {
+    expect(formatTokens(0)).toBe('0');
+    expect(formatTokens(842)).toBe('842');
+    expect(formatTokens(12460)).toBe('12.5k');
+    expect(formatTokens(1_520_000)).toBe('1.52M');
+    expect(formatPercent(38.46)).toBe('38.5%');
+    expect(formatPercent(-5)).toBe('0%');
+  });
+
+  it('ships complete locale dictionaries with matching keys across all 8 languages', async () => {
+    const langs = ['zh', 'en', 'ja', 'de', 'es', 'fr', 'pt', 'ru'];
+    const enRaw = JSON.parse(await fs.readFile(path.join(ROOT, 'locale/en.json'), 'utf8'));
+    const enKeys = Object.keys(flattenDictionary(enRaw)).sort();
+    expect(enKeys.length).toBeGreaterThan(20);
+
+    for (const lang of langs) {
+      const raw = JSON.parse(await fs.readFile(path.join(ROOT, `locale/${lang}.json`), 'utf8'));
+      const keys = Object.keys(flattenDictionary(raw)).sort();
+      expect(keys).toEqual(enKeys);
+    }
+  });
+
+  it('exports valid DSH bundle manifest and built client wrapper', async () => {
+    const pkg = JSON.parse(await fs.readFile(path.join(ROOT, 'package.json'), 'utf8'));
+    expect(pkg.name).toBe('dsh-autocompact');
+    expect(pkg.dsh?.bundle?.patch).toBe('./cordis.patch.yml');
+    expect(pkg.dsh?.client?.platform).toBe('web');
+    expect(pkg.exports['.']).toBe('./dist/host/index.js');
+    expect(pkg.exports['./client']).toBe('./dist/client.js');
+
+    const clientBundle = await fs.readFile(path.join(ROOT, 'dist/client.js'), 'utf8');
+    expect(clientBundle).toContain('window.__ModuleLoader__.load({id:"dsh-autocompact"');
+    expect(clientBundle).not.toContain('sourceMappingURL');
+  });
+});
