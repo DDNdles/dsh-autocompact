@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "title": "Compactação automática",
+    "description": "Compactação automática de contexto, memória aprimorada e economia de tokens ao vivo."
+  },
+  "tab": {
+    "title": "Economia de tokens"
+  },
+  "pill": {
+    "saved": "{tokens} tok economizados",
+    "ready": "Auto-Compact pronto",
+    "actions": "{count} ops",
+    "tooltip": "Session net saved: {session} tokens (direct -{direct}, aux {aux}) · Lifetime saved: {lifetime} tokens"
+  },
+  "panel": {
+    "title": "Auto-Compact & Memory",
+    "refresh": "Refresh stats",
+    "reset": "Reset session stats",
+    "netSavedLabel": "Session Net Tokens Saved",
+    "tokensUnit": "tokens",
+    "lifetimeSaved": "Lifetime net saved: {tokens} tokens",
+    "directReduced": "Direct Reduction",
+    "compoundedSaved": "Compounded Saved",
+    "auxSpent": "Auxiliary Cost",
+    "actionsCount": "Compactions / Prunes",
+    "contextPressure": "Context Pressure",
+    "manualTitle": "Compact Now",
+    "manualPlaceholder": "Optional: focus or constraints to preserve…",
+    "compactNow": "Compact",
+    "compacting": "Compacting…",
+    "compactDone": "Compaction finished.",
+    "memoryTitle": "Enhanced Memory Snapshot",
+    "historyTitle": "Compaction & Prune Timeline",
+    "historyEmpty": "No compactions or tool-result prunes yet in this session.",
+    "compounded": "compounded {tokens}",
+    "auxCost": "aux {tokens}",
+    "noSessionTitle": "No Active Session",
+    "noSessionDesc": "Open a conversation to inspect live token savings and memory state."
+  },
+  "trigger": {
+    "task-boundary": "Task Boundary",
+    "model-tool": "Model Tool",
+    "tool-prune": "Tool Output Prune",
+    "pressure": "Context Pressure",
+    "overflow": "Overflow Recovery",
+    "manual": "Manual",
+    "hybrid": "Hybrid",
+    "none": "No-op"
+  },
+  "settings": {
+    "nav": "Auto Compact",
+    "title": "Auto Context Compaction & Savings",
+    "subtitle": "Automatically compact redundant context while strengthening long-horizon memory and tracking net token savings.",
+    "enabled": "Enable auto-compaction",
+    "enabledDesc": "Disable to pause automatic pruning and context compaction.",
+    "mode": "Compaction aggressiveness",
+    "modeDesc": "Balance between verbatim tail retention and token savings.",
+    "modeConservative": "Conservative (keep more verbatim)",
+    "modeBalanced": "Balanced (recommended)",
+    "modeAggressive": "Aggressive (maximum savings)",
+    "taskBoundary": "Task-boundary compaction",
+    "taskBoundaryDesc": "Compact completed work when a new user message starts a new task.",
+    "modelTool": "Model-initiated compact tool",
+    "modelToolDesc": "Expose a compaction tool so the model can compact at milestones.",
+    "toolPruning": "Smart tool-output pruning",
+    "toolPruningDesc": "Preserve errors, paths, and key lines while trimming verbose log noise.",
+    "memoryEnhancement": "Structured memory enhancement",
+    "memoryEnhancementDesc": "Maintain a concise verified ledger of user constraints, corrections, and decisions.",
+    "showPill": "Show savings pill in conversation dock",
+    "showPillDesc": "Display live saved tokens in the composer dock; click to open details."
+  }
+}

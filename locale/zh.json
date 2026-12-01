@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "title": "自动上下文压缩",
+    "description": "智能自动压缩对话上下文、增强长期记忆，并实时展示节省的 Token 数量。"
+  },
+  "tab": {
+    "title": "省流与记忆"
+  },
+  "pill": {
+    "saved": "已省 {tokens} tok",
+    "ready": "自动压缩已就绪",
+    "actions": "{count} 次优化",
+    "tooltip": "本会话净省 {session} tokens（直减 {direct}，辅助消耗 {aux}）· 累计共省 {lifetime} tokens"
+  },
+  "panel": {
+    "title": "上下文压缩与省流",
+    "refresh": "刷新统计",
+    "reset": "重置本会话统计",
+    "netSavedLabel": "本会话净省 Token",
+    "tokensUnit": "tokens",
+    "lifetimeSaved": "历史累计净省 {tokens} tokens",
+    "directReduced": "单次直接裁剪",
+    "compoundedSaved": "多轮复利节省",
+    "auxSpent": "辅助算法消耗",
+    "actionsCount": "压缩 / 剪枝次数",
+    "contextPressure": "当前上下文占用",
+    "manualTitle": "立即压缩上下文",
+    "manualPlaceholder": "可选：重点保留的主题或约束…",
+    "compactNow": "立即压缩",
+    "compacting": "压缩中…",
+    "compactDone": "压缩已完成。",
+    "memoryTitle": "增强记忆快照",
+    "historyTitle": "压缩与剪枝记录",
+    "historyEmpty": "本会话尚未触发压缩或工具输出剪枝。",
+    "compounded": "复利省 {tokens}",
+    "auxCost": "辅助 {tokens}",
+    "noSessionTitle": "未选中会话",
+    "noSessionDesc": "打开任意对话后即可查看实时 Token 节省详情。"
+  },
+  "trigger": {
+    "task-boundary": "任务切换压缩",
+    "model-tool": "模型主动压缩",
+    "tool-prune": "工具输出剪枝",
+    "pressure": "上下文压力压缩",
+    "overflow": "溢出恢复压缩",
+    "manual": "手动压缩",
+    "hybrid": "混合策略压缩",
+    "none": "无操作"
+  },
+  "settings": {
+    "nav": "自动压缩",
+    "title": "自动上下文压缩与省流",
+    "subtitle": "在增强长期记忆与准确性的同时自动裁剪冗余上下文，实时量化净节省的 Token。",
+    "enabled": "启用自动压缩",
+    "enabledDesc": "关闭后不再自动裁剪工具输出或执行上下文压缩。",
+    "mode": "压缩策略强度",
+    "modeDesc": "控制触发压缩与保留原文尾部的平衡。",
+    "modeConservative": "保守（最大保留原文）",
+    "modeBalanced": "均衡（推荐）",
+    "modeAggressive": "激进（最大化省 Token）",
+    "taskBoundary": "新任务边界自动压缩",
+    "taskBoundaryDesc": "检测到新任务或话题切换时，自动压缩已完成任务并沉淀记忆。",
+    "modelTool": "允许模型主动调用压缩工具",
+    "modelToolDesc": "向模型暴露压缩/记忆工具，由模型在阶段节点自行触发。",
+    "toolPruning": "工具输出智能剪枝",
+    "toolPruningDesc": "保留关键错误、路径与结论，零开销裁剪冗长噪声日志。",
+    "memoryEnhancement": "结构化记忆增强",
+    "memoryEnhancementDesc": "持续提炼约束、纠偏与关键决定并注入系统提示，防止长对话遗忘。",
+    "showPill": "在对话底部展示省流胶囊",
+    "showPillDesc": "实时显示本会话已节省的 Token 数量，点击可展开右侧详情面板。"
+  }
+}

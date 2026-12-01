@@ -1,0 +1,138 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { estimateTextTokens } from '../src/algorithm/contracts.js';
+import { apply } from '../src/host/index.js';
+
+function createMockHostContext() {
+  const listeners = new Map<string, Array<(...args: any[]) => any>>();
+  const tools = new Map<string, any>();
+  const commands = new Map<string, any>();
+  const promptSections: any[] = [];
+  let rpcHandler: any = null;
+  const cleanups: Array<() => void> = [];
+
+  const ctx: any = {
+    logger: { info() {}, warn() {}, error() {} },
+    effect(fn: () => any) {
+      const cleanup = fn();
+      if (typeof cleanup === 'function') cleanups.push(cleanup);
+      return cleanup;
+    },
+    on(event: string, fn: (...args: any[]) => any) {
+      const list = listeners.get(event) ?? [];
+      list.push(fn);
+      listeners.set(event, list);
+      return () => {};
+    },
+    plugin(_ctor: any, handler: any) {
+      rpcHandler = handler;
+    },
+    tools: {
+      register(def: any) {
+        tools.set(def.name, def);
+        return () => tools.delete(def.name);
+      },
+    },
+    commands: {
+      register(def: any) {
+        commands.set(def.name, def);
+        return () => commands.delete(def.name);
+      },
+    },
+    systemPrompt: {
+      getSectionOrder: () => 80,
+      section(def: any) {
+        promptSections.push(def);
+        return () => {};
+      },
+    },
+    sessions: {
+      async flush() {},
+    },
+    tokenMeter: {
+      estimateMessage(msg: any) {
+        const text = (msg?.content ?? []).map((b: any) => b.text ?? JSON.stringify(b)).join('\n');
+        return estimateTextTokens(text);
+      },
+      measure(session: any) {
+        const nodes = (session?.surface?.nodes ?? []).map((seq: number) => {
+          const ev = session.eventAt(seq);
+          const msg = session.deriveEventMessage(ev);
+          const tokens = ctx.tokenMeter.estimateMessage(msg);
+          return { seq, tokens, heuristicTokens: tokens };
+        });
+        const surfaceTokens = nodes.reduce((s: number, n: any) => s + n.tokens, 0);
+        return { nodes, surfaceTokens, totalTokens: surfaceTokens + 120 };
+      },
+      contextPressure() {
+        return { contextWindow: 32000 };
+      },
+    },
+    llm: {
+      async resolveModelInfo() {
+        return { context: { contextWindow: 32000 } };
+      },
+      async *stream() {
+        yield { type: 'text-delta', text: 'Summary checkpoint text.' };
+        yield { type: 'usage', usage: { inputTokens: 100, outputTokens: 20 } };
+        yield { type: 'finish', kind: 'stop' };
+      },
+    },
+  };
+
+  return {
+    ctx,
+    listeners,
+    tools,
+    commands,
+    promptSections,
+    getRpcHandler: () => rpcHandler,
+    dispose: () => cleanups.forEach((fn) => fn()),
+  };
+}
+
+describe('dsh-autocompact host plugin', () => {
+  it('registers hooks, command, system prompt section, and RPC endpoints cleanly', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dac-host-'));
+    const host = createMockHostContext();
+    try {
+      await apply(host.ctx, { dataDir: dir });
+
+      expect(host.commands.has('autocompact')).toBe(true);
+      expect(host.promptSections.length).toBe(1);
+      expect(host.listeners.has('agent/pre-step')).toBe(true);
+      expect(host.listeners.has('agent/request-error')).toBe(true);
+      expect(host.listeners.has('session/event')).toBe(true);
+
+      const rpc = host.getRpcHandler();
+      expect(typeof rpc).toBe('function');
+
+      const statsRes = await rpc('getSessionStats', { sessionId: 's1' }, new AbortController().signal);
+      expect(statsRes.ok).toBe(true);
+      expect(statsRes.value.session.netTokensSaved).toBe(0);
+      expect(statsRes.value.settings.enabled).toBe(true);
+
+      const updRes = await rpc(
+        'updateSettings',
+        { patch: { mode: 'aggressive', showSavingsPill: false } },
+        new AbortController().signal,
+      );
+      expect(updRes.ok).toBe(true);
+      expect(updRes.value.mode).toBe('aggressive');
+      expect(updRes.value.showSavingsPill).toBe(false);
+
+      const statusCmd = await host.commands.get('autocompact').handler({
+        rawInput: 'status',
+        agent: { session: { id: 's1' } },
+        signal: new AbortController().signal,
+      });
+      expect(statusCmd.kind).toBe('success');
+      expect(statusCmd.text).toContain('Session net saved');
+    } finally {
+      host.dispose();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
