@@ -3,6 +3,49 @@ declare module '@deepseek-ai/dsh-home-paths' {
 }
 
 declare module '@deepseek-ai/dsh-compaction' {
+  export type CompactionTrigger = 'pressure' | 'context-overflow';
+  export type ManualCompactionErrorCode =
+    | 'busy'
+    | 'cancelled'
+    | 'changed'
+    | 'summary'
+    | 'commit'
+    | 'persistence';
+  export interface CompactionResult {
+    compactionId: string;
+    sourceCommandId?: string;
+    startSeq: number;
+    summarySeq: number;
+    endSeq: number;
+    summary: any[];
+    shadowedRange: { start: number; end: number };
+    shadowedSeqs: number[];
+    shadowedTokenCount: number;
+  }
+  export class ManualCompactionError extends Error {
+    readonly code: ManualCompactionErrorCode;
+    constructor(code: ManualCompactionErrorCode, message: string, options?: ErrorOptions);
+  }
+  export abstract class CompactionEngine {
+    protected readonly ctx: any;
+    constructor(ctx: any);
+    abstract compactIfNeeded(
+      agent: any,
+      trigger: CompactionTrigger,
+      signal: AbortSignal,
+    ): Promise<CompactionResult | null>;
+    abstract compactNow(
+      agent: any,
+      signal: AbortSignal,
+      sourceCommandId?: string,
+    ): Promise<CompactionResult | null>;
+    abstract compactRegion(
+      start: number,
+      end: number,
+      agent: any,
+      signal?: AbortSignal,
+    ): Promise<CompactionResult>;
+  }
   export function CompactionId(id: string): string;
   export function compactCheckpointSource(
     compactionId: string,

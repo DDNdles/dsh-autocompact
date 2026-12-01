@@ -1,5 +1,11 @@
 import path from 'node:path';
 import Schema from '@deepseek-ai/schemastery';
+import {
+  CompactionEngine,
+  ManualCompactionError,
+  type CompactionResult,
+  type CompactionTrigger,
+} from '@deepseek-ai/dsh-compaction';
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths';
 import { CONTEXT_WINDOW_EXCEEDED_CODE } from '@deepseek-ai/dsh-llm';
 import {
@@ -56,6 +62,59 @@ function formatCompactNumber(n: number): string {
   if (abs >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
   if (abs >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
   return String(Math.round(n));
+}
+
+interface EngineCallbacks {
+  compactIfNeeded(
+    agent: any,
+    trigger: CompactionTrigger,
+    signal: AbortSignal,
+  ): Promise<CompactionResult | null>;
+  compactNow(
+    agent: any,
+    signal: AbortSignal,
+    sourceCommandId?: string,
+  ): Promise<CompactionResult | null>;
+  compactRegion(
+    start: number,
+    end: number,
+    agent: any,
+    signal?: AbortSignal,
+  ): Promise<CompactionResult>;
+}
+
+class AutocompactCompactionEngine extends CompactionEngine {
+  constructor(
+    ctx: any,
+    private readonly callbacks: EngineCallbacks,
+  ) {
+    super(ctx);
+  }
+
+  override compactIfNeeded(
+    agent: any,
+    trigger: CompactionTrigger,
+    signal: AbortSignal,
+  ): Promise<CompactionResult | null> {
+    return this.callbacks.compactIfNeeded(agent, trigger, signal);
+  }
+
+  override compactNow(
+    agent: any,
+    signal: AbortSignal,
+    sourceCommandId?: string,
+  ): Promise<CompactionResult | null> {
+    return this.callbacks.compactNow(agent, signal, sourceCommandId);
+  }
+
+  override compactRegion(
+    start: number,
+    end: number,
+    agent: any,
+    signal?: AbortSignal,
+  ): Promise<CompactionResult> {
+    return this.callbacks.compactRegion(start, end, agent, signal);
+  }
 }
 
 export async function apply(ctx: any, config: { dataDir?: string } = {}) {
@@ -457,96 +516,251 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     }
   });
 
+  function extractLastCompactionResult(outcome: ReturnType<typeof executeCompactionPlan>): CompactionResult | null {
+    for (let i = outcome.applied.length - 1; i >= 0; i -= 1) {
+      const res = outcome.applied[i]?.compactionResult;
+      if (res) return res;
+    }
+    return null;
+  }
+
   async function runManualCompact(
     agent: any,
     instruction: string | undefined,
     signal?: AbortSignal,
     sourceCommandId?: string,
   ) {
-    const sessionId = String(agent.session.id);
+    const sessionId = String(agent?.session?.id ?? '');
+    if (!sessionId) {
+      throw new ManualCompactionError('commit', 'No active session available for compaction.');
+    }
     if (busySessions.has(sessionId)) {
-      throw new Error('Compaction is already running for this session.');
-    }
-    busySessions.add(sessionId);
-    try {
-      const rt = getRuntime(sessionId);
-      const settings = settingsStore.get();
-      const snapshot = await buildConversationSnapshot(
-        ctx,
-        agent,
-        {
-          turn: rt.turn,
-          step: 1,
-          compactionCount: rt.compactionCount,
-          turnsSinceLastCompaction: rt.turnsSinceLastCompaction,
-        },
-        signal,
+      throw new ManualCompactionError(
+        'busy',
+        'Compaction is unavailable because this session already has an active compaction.',
       );
-      const llm = createHostLlmClient(ctx, agent);
-      const plan = await algorithm.onManualCompact({
-        snapshot,
-        instruction,
-        memory: rt.memory,
-        config: settings,
-        llm,
-        signal,
-      });
-      const outcome = applyPlanAndRecord(agent, plan, { manual: true, sourceCommandId });
-      if (typeof ctx.sessions?.flush === 'function') {
-        await ctx.sessions.flush(agent.session);
-      }
-      return { plan, outcome };
-    } finally {
-      busySessions.delete(sessionId);
     }
+
+    const execute = async (activeSignal?: AbortSignal) => {
+      if (activeSignal?.aborted) {
+        throw activeSignal.reason ?? new ManualCompactionError('cancelled', 'Compaction cancelled.');
+      }
+      busySessions.add(sessionId);
+      try {
+        activeAgentsBySessionId.set(sessionId, agent);
+        const rt = getRuntime(sessionId);
+        const settings = settingsStore.get();
+        const snapshot = await buildConversationSnapshot(
+          ctx,
+          agent,
+          {
+            turn: rt.turn,
+            step: 1,
+            compactionCount: rt.compactionCount,
+            turnsSinceLastCompaction: rt.turnsSinceLastCompaction,
+          },
+          activeSignal,
+        );
+        const llm = createHostLlmClient(ctx, agent);
+        const plan = await algorithm.onManualCompact({
+          snapshot,
+          instruction,
+          memory: rt.memory,
+          config: settings,
+          llm,
+          signal: activeSignal,
+        });
+        const outcome = applyPlanAndRecord(agent, plan, { manual: true, sourceCommandId });
+        if (typeof ctx.sessions?.flush === 'function') {
+          await ctx.sessions.flush(agent.session);
+        }
+        return { plan, outcome };
+      } finally {
+        busySessions.delete(sessionId);
+      }
+    };
+
+    if (typeof agent?.runMaintenance === 'function') {
+      try {
+        return await agent.runMaintenance(async (maintSignal: AbortSignal) => {
+          if (signal?.aborted) {
+            throw signal.reason ?? new ManualCompactionError('cancelled', 'Compaction cancelled.');
+          }
+          const combined =
+            signal && typeof AbortSignal !== 'undefined' && typeof AbortSignal.any === 'function'
+              ? AbortSignal.any([signal, maintSignal])
+              : (maintSignal ?? signal);
+          return execute(combined);
+        });
+      } catch (error) {
+        if (error instanceof ManualCompactionError || signal?.aborted) throw error;
+        const msg = error instanceof Error ? error.message : String(error);
+        if (/busy|active|running|idle/i.test(msg)) {
+          throw new ManualCompactionError('busy', msg, { cause: error });
+        }
+        throw error;
+      }
+    }
+
+    return execute(signal);
   }
 
-  // 6. Human slash command `/autocompact`
+  // 6. Register official `ctx.compaction` service (replaces built-in `compaction-basic`)
+  const engineCallbacks: EngineCallbacks = {
+    async compactIfNeeded(agent, trigger, signal) {
+      const settings = settingsStore.get();
+      const sessionId = String(agent?.session?.id ?? '');
+      if (!settings.enabled || !sessionId || signal?.aborted || busySessions.has(sessionId)) {
+        return null;
+      }
+      busySessions.add(sessionId);
+      try {
+        activeAgentsBySessionId.set(sessionId, agent);
+        const rt = getRuntime(sessionId);
+        const snapshot = await buildConversationSnapshot(
+          ctx,
+          agent,
+          {
+            turn: rt.turn,
+            step: 1,
+            compactionCount: rt.compactionCount,
+            turnsSinceLastCompaction: rt.turnsSinceLastCompaction,
+          },
+          signal,
+        );
+        const llm = createHostLlmClient(ctx, agent);
+        const plan =
+          trigger === 'context-overflow'
+            ? await algorithm.onOverflow({
+                snapshot,
+                memory: rt.memory,
+                config: settings,
+                llm,
+                signal,
+              })
+            : await algorithm.onPreStep({
+                snapshot,
+                incomingUserText: '',
+                isNewUserTurn: false,
+                memory: rt.memory,
+                config: settings,
+                llm,
+                signal,
+              });
+        const outcome = applyPlanAndRecord(agent, plan);
+        return extractLastCompactionResult(outcome);
+      } finally {
+        busySessions.delete(sessionId);
+      }
+    },
+
+    async compactNow(agent, signal, sourceCommandId) {
+      const { outcome } = await runManualCompact(agent, undefined, signal, sourceCommandId);
+      return extractLastCompactionResult(outcome);
+    },
+
+    async compactRegion(start, end, agent, signal) {
+      const sessionId = String(agent?.session?.id ?? '');
+      if (!sessionId) {
+        throw new ManualCompactionError('commit', 'No active session available for compaction.');
+      }
+      if (busySessions.has(sessionId)) {
+        throw new ManualCompactionError('busy', 'Compaction is already active for this session.');
+      }
+      busySessions.add(sessionId);
+      try {
+        activeAgentsBySessionId.set(sessionId, agent);
+        const rt = getRuntime(sessionId);
+        const settings = settingsStore.get();
+        const snapshot = await buildConversationSnapshot(
+          ctx,
+          agent,
+          {
+            turn: rt.turn,
+            step: 1,
+            compactionCount: rt.compactionCount,
+            turnsSinceLastCompaction: rt.turnsSinceLastCompaction,
+          },
+          signal,
+        );
+        const llm = createHostLlmClient(ctx, agent);
+        const plan = await algorithm.onManualCompact({
+          snapshot,
+          memory: rt.memory,
+          config: settings,
+          llm,
+          signal,
+        });
+        const summaryText =
+          plan.compactSpans[0]?.summaryText ||
+          plan.memoryState?.promptSection ||
+          'Compacted earlier conversation region.';
+        const regionPlan: CompactionPlan = {
+          pruneToolResults: [],
+          compactSpans: [
+            {
+              startSeq: start,
+              endSeq: end,
+              summaryText,
+              trigger: 'manual',
+              reason: 'Explicit region compaction',
+            },
+          ],
+          memoryState: plan.memoryState,
+          auxUsage: plan.auxUsage,
+          diagnostics: {
+            trigger: 'manual',
+            rationale: 'Explicit region compaction',
+          },
+        };
+        const outcome = applyPlanAndRecord(agent, regionPlan, { manual: true });
+        const result = extractLastCompactionResult(outcome);
+        if (!result) {
+          throw new ManualCompactionError(
+            'summary',
+            outcome.skippedReasons.join('; ') || 'Requested region could not be compacted.',
+          );
+        }
+        return result;
+      } finally {
+        busySessions.delete(sessionId);
+      }
+    },
+  };
+  ctx.plugin(AutocompactCompactionEngine, engineCallbacks);
+
+  // 7. Replace built-in `/compact` slash command (supports optional focus instruction)
   ctx.effect(
     () =>
       ctx.commands.register({
-        name: 'autocompact',
-        description: 'Inspect token savings or trigger smart auto-compaction',
-        input: { hint: '[status | reset | <focus instruction>]' },
+        name: 'compact',
+        description: 'Compact older conversation history (optional focus note)',
+        input: { hint: '[<focus instruction>]' },
         handler: async (invocation: any) => {
-          const raw = String(invocation.rawInput ?? '').trim();
-          const agent = invocation.agent;
-          const sessionId = String(agent?.session?.id ?? '');
-          if (raw === 'status') {
-            const snap = savings.getSessionSnapshot(sessionId);
-            const global = savings.getGlobalSummary();
-            return {
-              kind: 'success',
-              text:
-                `Session net saved: ${formatCompactNumber(snap.netTokensSaved)} tokens ` +
-                `(${snap.savingsRatePct}% | direct -${formatCompactNumber(snap.directTokensReduced)}, ` +
-                `compounded ${formatCompactNumber(snap.cumulativeInputTokensSaved)}, aux ${formatCompactNumber(snap.auxTokensSpent)}, ` +
-                `compactions=${snap.compactionCount}, prunes=${snap.pruneCount}). ` +
-                `Lifetime saved: ${formatCompactNumber(global.totalNetTokensSaved)} tokens.`,
-            };
-          }
-          if (raw === 'reset') {
-            savings.resetSession(sessionId);
-            return { kind: 'success', text: 'Reset session auto-compact savings stats.' };
-          }
+          const instruction = String(invocation.rawInput ?? '').trim() || undefined;
           try {
             const { outcome } = await runManualCompact(
-              agent,
-              raw || undefined,
+              invocation.agent,
+              instruction,
               invocation.signal,
               invocation.commandId,
             );
             if (outcome.applied.length === 0) {
               return {
                 kind: 'success',
-                text: `Nothing compactable right now.${outcome.skippedReasons.length ? ` (${outcome.skippedReasons.join('; ')})` : ''}`,
+                text: `No compactable history yet.${outcome.skippedReasons.length ? ` (${outcome.skippedReasons.join('; ')})` : ''}`,
               };
             }
+            const lastCompact = extractLastCompactionResult(outcome);
             return {
               kind: 'success',
               text: `Compacted ${outcome.applied.length} item(s), directly freed ${formatCompactNumber(outcome.netDirectReducedTokens)} tokens.`,
+              ...(lastCompact?.summarySeq !== undefined ? { sourceEventSeq: lastCompact.summarySeq } : {}),
             };
           } catch (error) {
+            if (invocation.signal?.aborted) {
+              return { kind: 'error', text: 'Compaction cancelled.' };
+            }
             return {
               kind: 'error',
               text: error instanceof Error ? error.message : String(error),
@@ -554,7 +768,7 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
           }
         },
       }),
-    'dsh-autocompact: /autocompact command',
+    'dsh-autocompact: /compact command',
   );
 
   // 7. Host <-> Client RPC service

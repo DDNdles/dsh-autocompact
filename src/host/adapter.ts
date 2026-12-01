@@ -5,6 +5,7 @@ import {
   isCompactCheckpointSource,
   toolPairingBalancedAfter,
   toolPairingBalancedBefore,
+  type CompactionResult,
 } from '@deepseek-ai/dsh-compaction';
 import {
   BlockAssembler,
@@ -39,6 +40,7 @@ export interface AppliedSpanResult {
   replacementTokens: number;
   startSeq: number;
   endSeq: number;
+  compactionResult?: CompactionResult;
 }
 
 export interface AppliedPlanOutcome {
@@ -492,9 +494,11 @@ export function executeCompactionPlan(
     const model = headerConfig?.model || agent?.options?.model || 'dsh-autocompact';
 
     const startEvent = session.append('compaction/start', lifecycle);
+    let summaryEvent: any;
+    let endEvent: any;
+    const summaryBlocks = [{ type: 'text', text: span.summaryText.trim() }];
     try {
-      const summaryBlocks = [{ type: 'text', text: span.summaryText.trim() }];
-      const summaryEvent = session.append('compaction/summary', {
+      summaryEvent = session.append('compaction/summary', {
         compactionId,
         ...(options.sourceCommandId ? { sourceCommandId: options.sourceCommandId } : {}),
         summary: summaryBlocks,
@@ -510,7 +514,7 @@ export function executeCompactionPlan(
         sourceEventSeqs: [startEvent.seq, summaryEvent.seq, ...shadowedSeqs],
       });
 
-      session.append('compaction/end', lifecycle);
+      endEvent = session.append('compaction/end', lifecycle);
     } catch (error) {
       try {
         session.append('compaction/end', {
@@ -532,6 +536,17 @@ export function executeCompactionPlan(
       replacementTokens,
       startSeq: span.startSeq,
       endSeq: span.endSeq,
+      compactionResult: {
+        compactionId,
+        ...(options.sourceCommandId ? { sourceCommandId: options.sourceCommandId } : {}),
+        startSeq: startEvent.seq,
+        summarySeq: summaryEvent.seq,
+        endSeq: endEvent.seq,
+        summary: summaryBlocks,
+        shadowedRange: { start: resolvedStart, end: resolvedEnd },
+        shadowedSeqs: [...shadowedSeqs],
+        shadowedTokenCount: shadowedHeuristicTokens,
+      },
     });
     totalShadowedTokens += shadowedHeuristicTokens;
     totalReplacementTokens += replacementTokens;

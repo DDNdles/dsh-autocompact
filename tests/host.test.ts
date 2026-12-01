@@ -26,8 +26,12 @@ function createMockHostContext() {
       listeners.set(event, list);
       return () => {};
     },
-    plugin(_ctor: any, handler: any) {
-      rpcHandler = handler;
+    plugin(ctor: any, arg: any) {
+      if (ctor?.name === 'AutocompactCompactionEngine') {
+        new ctor(ctx, arg);
+      } else {
+        rpcHandler = arg;
+      }
     },
     tools: {
       register(def: any) {
@@ -103,7 +107,11 @@ describe('dsh-autocompact host plugin', () => {
     try {
       await apply(host.ctx, { dataDir: dir });
 
-      expect(host.commands.has('autocompact')).toBe(true);
+      expect(host.commands.has('compact')).toBe(true);
+      expect(host.commands.has('autocompact')).toBe(false);
+      expect(typeof host.ctx.compaction?.compactNow).toBe('function');
+      expect(typeof host.ctx.compaction?.compactIfNeeded).toBe('function');
+      expect(typeof host.ctx.compaction?.compactRegion).toBe('function');
       expect(host.tools.has('compact_context')).toBe(true);
       const compactTool = host.tools.get('compact_context');
       expect(compactTool.output?.schema?.type).toBe('object');
@@ -123,6 +131,10 @@ describe('dsh-autocompact host plugin', () => {
       expect(statsRes.value.session.netTokensSaved).toBe(0);
       expect(statsRes.value.settings.enabled).toBe(true);
 
+      const globalRes = await rpc('getGlobalStats', {}, new AbortController().signal);
+      expect(globalRes.ok).toBe(true);
+      expect(globalRes.value.global.totalNetTokensSaved).toBe(0);
+
       const updRes = await rpc(
         'updateSettings',
         { patch: { mode: 'aggressive', showSavingsPill: false } },
@@ -132,13 +144,26 @@ describe('dsh-autocompact host plugin', () => {
       expect(updRes.value.mode).toBe('aggressive');
       expect(updRes.value.showSavingsPill).toBe(false);
 
-      const statusCmd = await host.commands.get('autocompact').handler({
-        rawInput: 'status',
-        agent: { session: { id: 's1' } },
+      const compactCmd = await host.commands.get('compact').handler({
+        rawInput: 'keep auth decisions',
+        agent: {
+          session: {
+            id: 's1',
+            seq: 0,
+            surface: { nodes: [] },
+            eventAt: () => undefined,
+            deriveEventMessage: () => undefined,
+          },
+        },
         signal: new AbortController().signal,
       });
-      expect(statusCmd.kind).toBe('success');
-      expect(statusCmd.text).toContain('Session net saved');
+      expect(compactCmd.kind).toBe('success');
+      expect(compactCmd.text).toContain('No compactable history yet');
+
+      const patchYml = await fs.readFile(path.resolve(process.cwd(), 'cordis.patch.yml'), 'utf8');
+      expect(patchYml).toContain('id: compaction-basic');
+      expect(patchYml).toContain('id: tool-result-pruner');
+      expect(patchYml).toContain('id: command-compact');
     } finally {
       host.dispose();
       await fs.rm(dir, { recursive: true, force: true });

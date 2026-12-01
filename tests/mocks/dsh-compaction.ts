@@ -1,3 +1,24 @@
+export class ManualCompactionError extends Error {
+  override readonly name = 'ManualCompactionError';
+  constructor(
+    readonly code: string,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
+
+export abstract class CompactionEngine {
+  protected readonly ctx: any;
+  constructor(ctx: any) {
+    this.ctx = ctx;
+    if (ctx && typeof ctx === 'object') {
+      ctx.compaction = this;
+    }
+  }
+}
+
 export function CompactionId(id: string): string {
   return id;
 }
