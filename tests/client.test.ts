@@ -1,8 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { flattenDictionary, formatPercent, formatTokens } from '../src/client/locale.js';
+import { syncUsageSavingsDialog } from '../src/client/usage-bridge.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -40,5 +41,138 @@ describe('dsh-autocompact client & manifest', () => {
     const clientBundle = await fs.readFile(path.join(ROOT, 'dist/client.js'), 'utf8');
     expect(clientBundle).toContain('window.__ModuleLoader__.load({id:"dsh-autocompact"');
     expect(clientBundle).not.toContain('sourceMappingURL');
+  });
+
+  it('syncs savings into Token Usage dialog idempotently without repeated DOM mutations', () => {
+    class MockEl {
+      tagName: string;
+      className = '';
+      textContent = '';
+      type = '';
+      attrs = new Map<string, string>();
+      children: MockEl[] = [];
+      parentElement: MockEl | null = null;
+      replaceCount = 0;
+
+      constructor(tag: string) {
+        this.tagName = tag.toLowerCase();
+      }
+      setAttribute(k: string, v: string) {
+        this.attrs.set(k, v);
+      }
+      getAttribute(k: string) {
+        return this.attrs.get(k) ?? null;
+      }
+      append(...nodes: MockEl[]) {
+        for (const node of nodes) {
+          node.parentElement = this;
+          this.children.push(node);
+        }
+      }
+      replaceChildren(...nodes: MockEl[]) {
+        this.replaceCount += 1;
+        this.children = [];
+        this.append(...nodes);
+      }
+      remove() {
+        if (!this.parentElement) return;
+        this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
+        this.parentElement = null;
+      }
+      addEventListener() {}
+      querySelector(selector: string): MockEl | null {
+        if (selector === '[data-dac-usage-savings]') {
+          return this.children.find((c) => c.attrs.has('data-dac-usage-savings')) ?? null;
+        }
+        return null;
+      }
+    }
+
+    const panel = new MockEl('div');
+    const usageDl = new MockEl('dl');
+    usageDl.setAttribute('data-session-stats-usage', 'true');
+    panel.append(usageDl);
+
+    const mockDoc = {
+      createElement: (tag: string) => new MockEl(tag),
+      querySelector: (selector: string) => {
+        if (selector === 'dl[data-session-stats-usage="true"]') return usageDl;
+        if (selector.startsWith('[data-dac-usage-savings=')) {
+          return panel.children.find((c) => c.attrs.has('data-dac-usage-savings')) ?? null;
+        }
+        return null;
+      },
+    } as unknown as Document;
+
+    const t = (key: string) => key;
+    const onOpenPanel = vi.fn();
+
+    const first = syncUsageSavingsDialog({
+      sessionId: 'sess-1',
+      session: {
+        sessionId: 'sess-1',
+        netTokensSaved: 12000,
+        directTokensReduced: 4000,
+        cumulativeInputTokensSaved: 8000,
+        savingsRatePct: 35,
+        compactionCount: 1,
+        pruneCount: 2,
+      } as any,
+      global: { totalNetTokensSaved: 12000 } as any,
+      enabled: true,
+      isOpen: true,
+      t,
+      onOpenPanel,
+      doc: mockDoc,
+    });
+    expect(first).toBe(true);
+
+    const injected = panel.children.find((c) => c.attrs.get('data-dac-usage-savings') === 'sess-1');
+    expect(injected).toBeDefined();
+    expect(injected!.replaceCount).toBe(1);
+
+    // Calling again with identical data MUST NOT touch the DOM (prevents MutationObserver infinite loop)
+    const second = syncUsageSavingsDialog({
+      sessionId: 'sess-1',
+      session: {
+        sessionId: 'sess-1',
+        netTokensSaved: 12000,
+        directTokensReduced: 4000,
+        cumulativeInputTokensSaved: 8000,
+        savingsRatePct: 35,
+        compactionCount: 1,
+        pruneCount: 2,
+      } as any,
+      global: { totalNetTokensSaved: 12000 } as any,
+      enabled: true,
+      isOpen: true,
+      t,
+      onOpenPanel,
+      doc: mockDoc,
+    });
+    expect(second).toBe(false);
+    expect(injected!.replaceCount).toBe(1);
+
+    // Closing dialog cleanly removes the injected node and becomes a no-op thereafter
+    const closed = syncUsageSavingsDialog({
+      sessionId: 'sess-1',
+      enabled: true,
+      isOpen: false,
+      t,
+      onOpenPanel,
+      doc: mockDoc,
+    });
+    expect(closed).toBe(true);
+    expect(panel.children).toHaveLength(1);
+    expect(
+      syncUsageSavingsDialog({
+        sessionId: 'sess-1',
+        enabled: true,
+        isOpen: false,
+        t,
+        onOpenPanel,
+        doc: mockDoc,
+      }),
+    ).toBe(false);
   });
 });
