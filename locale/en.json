@@ -1,8 +1,10 @@
 {
   "meta": {
     "title": "Auto Compact",
-    "description": "Automatic context compaction, structured memory enhancement, and live token-savings telemetry."
+    "description": "Automatically prune noisy tool output, compact conversation epochs with a structured memory ledger, and display live net token savings",
+    "detail": "docs/DETAIL.md"
   },
+  "loading": "Loading…",
   "tab": {
     "title": "Token Savings"
   },
@@ -28,14 +30,13 @@
     "manualPlaceholder": "Optional: focus or constraints to preserve…",
     "compactNow": "Compact",
     "compacting": "Compacting…",
-    "compactDone": "Compaction finished.",
+    "compactDone": "Compaction finished",
     "memoryTitle": "Enhanced Memory Snapshot",
     "historyTitle": "Compaction & Prune Timeline",
-    "historyEmpty": "No compactions or tool-result prunes yet in this session.",
+    "historyEmpty": "No compactions or tool-result prunes yet in this session",
     "compounded": "compounded {tokens}",
     "auxCost": "aux {tokens}",
-    "noSessionTitle": "No Active Session",
-    "noSessionDesc": "Open a conversation to inspect live token savings and memory state."
+    "noSessionTitle": "No Active Session"
   },
   "trigger": {
     "task-boundary": "Task Boundary",
@@ -49,24 +50,21 @@
   },
   "settings": {
     "nav": "Auto Compact",
-    "title": "Auto Context Compaction & Savings",
-    "subtitle": "Automatically compact redundant context while strengthening long-horizon memory and tracking net token savings.",
+    "title": "Auto Compact Settings",
+    "saved": "Saved",
+    "defaultTag": "Default",
+    "strategyTitle": "Algorithm Policies",
     "enabled": "Enable auto-compaction",
-    "enabledDesc": "Disable to pause automatic pruning and context compaction.",
-    "mode": "Compaction aggressiveness",
-    "modeDesc": "Balance between verbatim tail retention and token savings.",
-    "modeConservative": "Conservative (keep more verbatim)",
-    "modeBalanced": "Balanced (recommended)",
-    "modeAggressive": "Aggressive (maximum savings)",
-    "taskBoundary": "Task-boundary compaction",
-    "taskBoundaryDesc": "Compact completed work when a new user message starts a new task.",
-    "modelTool": "Model-initiated compact tool",
-    "modelToolDesc": "Expose a compaction tool so the model can compact at milestones.",
-    "toolPruning": "Smart tool-output pruning",
-    "toolPruningDesc": "Preserve errors, paths, and key lines while trimming verbose log noise.",
-    "memoryEnhancement": "Structured memory enhancement",
-    "memoryEnhancementDesc": "Maintain a concise verified ledger of user constraints, corrections, and decisions.",
+    "mode": {
+      "title": "Compaction aggressiveness",
+      "conservative": "Conservative",
+      "balanced": "Balanced",
+      "aggressive": "Aggressive"
+    },
     "showPill": "Show savings pill in conversation dock",
-    "showPillDesc": "Display live saved tokens in the composer dock; click to open details."
+    "taskBoundary": "Task-boundary compaction",
+    "modelTool": "Model-initiated compact tool",
+    "toolPruning": "Smart tool-output pruning",
+    "memoryEnhancement": "Structured memory enhancement"
   }
 }

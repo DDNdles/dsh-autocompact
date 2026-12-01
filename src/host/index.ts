@@ -180,6 +180,32 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
   }, 'dsh-autocompact: system prompt section');
 
   // 2. Model-facing tools exported by the algorithm (e.g. compact_context / memory tools)
+  const algoToolOutputSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['ok', 'message'],
+    properties: {
+      ok: { type: 'boolean' },
+      message: { type: 'string' },
+      applied: { type: 'integer' },
+      directTokensReduced: { type: 'integer' },
+      skipped: { type: 'array', items: { type: 'string' } },
+    },
+  };
+  const renderAlgoToolOutput = (_args: unknown, value: unknown) => {
+    const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+    const parts = [typeof v.message === 'string' && v.message ? v.message : v.ok ? 'OK' : 'Failed'];
+    if (typeof v.applied === 'number' && v.applied > 0) {
+      parts.push(`applied=${v.applied}`);
+    }
+    if (typeof v.directTokensReduced === 'number' && v.directTokensReduced > 0) {
+      parts.push(`reduced=${v.directTokensReduced} tokens`);
+    }
+    if (Array.isArray(v.skipped) && v.skipped.length > 0) {
+      parts.push(`skipped=${v.skipped.join('; ')}`);
+    }
+    return [{ type: 'text', text: parts.join(' | ') }];
+  };
   const algoTools = algorithm.getTools(settingsStore.get());
   for (const spec of algoTools) {
     ctx.effect(
@@ -188,18 +214,22 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
           name: spec.name,
           description: spec.description,
           parameters: spec.parameters,
+          output: {
+            schema: algoToolOutputSchema,
+            render: renderAlgoToolOutput,
+          },
           async execute(args: Record<string, unknown>, exec: any) {
             const settings = settingsStore.get();
             if (!settings.enabled || !settings.enableModelTool) {
-              return { ok: false, message: 'dsh-autocompact model tool is disabled in settings.' };
+              return { ok: false, message: 'dsh-autocompact model tool is disabled in settings' };
             }
             const agent = exec?.agent;
             const sessionId = String(agent?.session?.id ?? '');
             if (!agent || !sessionId) {
-              return { ok: false, message: 'No active session available for compaction.' };
+              return { ok: false, message: 'No active session available for compaction' };
             }
             if (busySessions.has(sessionId)) {
-              return { ok: false, message: 'Compaction already in progress for this session.' };
+              return { ok: false, message: 'Compaction already in progress for this session' };
             }
             busySessions.add(sessionId);
             try {

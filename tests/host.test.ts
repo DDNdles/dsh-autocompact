@@ -31,6 +31,9 @@ function createMockHostContext() {
     },
     tools: {
       register(def: any) {
+        if (!def.output || typeof def.output !== 'object' || typeof def.output.render !== 'function' || !def.output.schema) {
+          throw new Error(`tool "${def.name}" must declare output { schema, render, presentationMeta? }`);
+        }
         tools.set(def.name, def);
         return () => tools.delete(def.name);
       },
@@ -101,6 +104,12 @@ describe('dsh-autocompact host plugin', () => {
       await apply(host.ctx, { dataDir: dir });
 
       expect(host.commands.has('autocompact')).toBe(true);
+      expect(host.tools.has('compact_context')).toBe(true);
+      const compactTool = host.tools.get('compact_context');
+      expect(compactTool.output?.schema?.type).toBe('object');
+      expect(compactTool.output.render({}, { ok: true, message: 'Span compacted', applied: 1, directTokensReduced: 900 })).toEqual([
+        { type: 'text', text: 'Span compacted | applied=1 | reduced=900 tokens' },
+      ]);
       expect(host.promptSections.length).toBe(1);
       expect(host.listeners.has('agent/pre-step')).toBe(true);
       expect(host.listeners.has('agent/request-error')).toBe(true);

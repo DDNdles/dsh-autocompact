@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 340" width="1040" height="340" fill="none">
+  <rect x="0.5" y="0.5" width="1039" height="339" rx="16" fill="#F7F6F2" stroke="#E3E1DA"/>
+  <clipPath id="card-light"><rect x="0.5" y="0.5" width="1039" height="339" rx="16"/></clipPath>
+  <g clip-path="url(#card-light)" fill="none" stroke="#E8E6DE" stroke-width="1.2">
+    <circle cx="1040" cy="340" r="88"/>
+    <circle cx="1040" cy="340" r="136"/>
+    <circle cx="1040" cy="340" r="184" stroke-dasharray="2 6" stroke-linecap="round"/>
+  </g>
+  <!-- Top eyebrow -->
+  <rect x="56" y="48" width="8" height="8" rx="1.5" fill="#1F5FC9"/>
+  <text x="74" y="56" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11.5" font-weight="600" letter-spacing="1.4" fill="#6B6F76">DEEPSEEK HARNESS · PLUGIN · V0.1.1</text>
+  <!-- Icon badge -->
+  <rect x="56" y="82" width="54" height="54" rx="12" fill="#FFFFFF" stroke="#DFDDD5" stroke-width="1.2"/>
+  <g transform="translate(65,91) scale(0.5625)">
+    <rect x="6" y="6" width="52" height="52" rx="12" fill="#EFF6FF" stroke="#1F5FC9" stroke-width="3.2"/>
+    <path d="M32 14v12m0 0l-6-6m6 6l6-6" stroke="#1F5FC9" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="18" y1="33" x2="46" y2="33" stroke="#1F5FC9" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M19 42h17M19 49h11" stroke="#3A7BE0" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M44 51V39m0 0l-4.5 4.5M44 39l4.5 4.5" stroke="#16A34A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- Title -->
+  <text x="128" y="122" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="40" font-weight="750" letter-spacing="-0.8" fill="#15181E">dsh-autocompact</text>
+  <!-- Subtitle -->
+  <text x="56" y="172" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="18.5" font-weight="600" fill="#2B2F36">自动上下文压缩 · 跨纪元记忆账本 · 实时省流计量</text>
+  <text x="56" y="201" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="13.5" fill="#5D6470">即时裁剪冗长工具输出，按任务边界与上下文压力安全折叠历史，零辅助 Token 消耗</text>
+  <!-- Metric chips -->
+  <g transform="translate(56,232)">
+    <rect x="0" y="0" width="150" height="54" rx="10" fill="#FFFFFF" stroke="#E2E0D8"/>
+    <text x="14" y="21" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" fill="#64748B">平均净省 Token</text>
+    <text x="14" y="42" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="18" font-weight="700" fill="#16A34A">82.4%</text>
+    <rect x="162" y="0" width="150" height="54" rx="10" fill="#FFFFFF" stroke="#E2E0D8"/>
+    <text x="176" y="21" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" fill="#64748B">KV Cache 加权省流</text>
+    <text x="176" y="42" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="18" font-weight="700" fill="#1F5FC9">83.8%</text>
+    <rect x="324" y="0" width="150" height="54" rx="10" fill="#FFFFFF" stroke="#E2E0D8"/>
+    <text x="338" y="21" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" fill="#64748B">关键记忆召回率</text>
+    <text x="338" y="42" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="18" font-weight="700" fill="#0F172A">100%</text>
+  </g>
+  <!-- Right visual card: Epoch Compaction Diagram -->
+  <g transform="translate(596,46)">
+    <rect x="0" y="0" width="388" height="248" rx="14" fill="#FFFFFF" stroke="#DFDDD5" stroke-width="1.2"/>
+    <rect x="1" y="1" width="386" height="36" rx="13" fill="#FAFAF8"/>
+    <line x1="0" y1="37" x2="388" y2="37" stroke="#ECEAE2"/>
+    <circle cx="18" cy="19" r="4" fill="#16A34A"/>
+    <text x="30" y="23" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11" font-weight="600" fill="#334155">epoch-memory-compactor@2.0.0</text>
+    <rect x="296" y="10" width="76" height="18" rx="9" fill="#ECFDF5" stroke="#A7F3D0"/>
+    <text x="334" y="22.5" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="600" fill="#047857">0 AUX TOK</text>
+
+    <!-- Row 1: Raw context -->
+    <text x="18" y="62" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#475569">原始对话上下文（含冗长工具日志）</text>
+    <rect x="18" y="70" width="352" height="16" rx="5" fill="#F1F5F9" stroke="#E2E8F0"/>
+    <rect x="20" y="72" width="72" height="12" rx="3" fill="#94A3B8"/>
+    <rect x="96" y="72" width="134" height="12" rx="3" fill="#CBD5E1"/>
+    <rect x="234" y="72" width="84" height="12" rx="3" fill="#94A3B8"/>
+    <rect x="322" y="72" width="46" height="12" rx="3" fill="#3A7BE0"/>
+
+    <!-- Arrow down -->
+    <path d="M194 94v18m0 0l-5-5m5 5l5-5" stroke="#1F5FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="208" y="106" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="10.5" fill="#1F5FC9">即时剪枝 + 任务边界折叠 + 纠错覆盖</text>
+
+    <!-- Row 2: Compacted context -->
+    <text x="18" y="130" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#0F172A">压缩后窗口（净减少 82.4%）</text>
+    <rect x="18" y="138" width="352" height="16" rx="5" fill="#ECFDF5" stroke="#A7F3D0" stroke-dasharray="3 3"/>
+    <rect x="20" y="140" width="44" height="12" rx="3" fill="#16A34A"/>
+    <rect x="68" y="140" width="46" height="12" rx="3" fill="#1F5FC9"/>
+    <text x="362" y="150" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="600" fill="#047857">-162.2k tok</text>
+
+    <!-- Ledger box -->
+    <rect x="18" y="168" width="352" height="64" rx="9" fill="#F8FAFF" stroke="#DBEAFE"/>
+    <text x="30" y="186" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="600" fill="#1D4ED8">Pinned Memory &amp; Preserved Context</text>
+    <text x="30" y="204" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="#334155">· [constraints] retries = 7  (superseded 3)</text>
+    <text x="30" y="220" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="#334155">· [files] src/auth/token.ts  · [env] port 5439</text>
+  </g>
+</svg>

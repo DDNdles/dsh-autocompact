@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Layers, RefreshCw, RotateCcw, Sparkles, Scissors } from 'lucide-react';
+import { Layers, RefreshCw, RotateCcw, Scissors, Sparkles } from 'lucide-react';
 import { formatPercent, formatTokens } from './locale.js';
 import type { CompactionRecord, GlobalSavingsSummary, SessionSavingsSnapshot } from '../host/savings.js';
 
@@ -41,7 +41,7 @@ function EventRow({ event, t }: { event: CompactionRecord; t: Translator }) {
           {event.kind === 'prune' ? <Scissors size={12} /> : <Layers size={12} />}
           {triggerLabel(t, event.trigger)}
         </span>
-        <span className="dac-event-saved">
+        <span className="dac-event-saved dac-num">
           -{formatTokens(event.directTokensReduced)} ({savedPct}%)
         </span>
       </div>
@@ -54,13 +54,11 @@ function EventRow({ event, t }: { event: CompactionRecord; t: Translator }) {
         />
       </div>
       <div className="dac-event-meta">
-        <span>
+        <span className="dac-mono">
           {formatTokens(event.shadowedTokens)} → {formatTokens(event.replacementTokens)}
         </span>
         {event.compoundedInputSaved > 0 && (
-          <span>
-            {t('panel.compounded', { tokens: formatTokens(event.compoundedInputSaved) })}
-          </span>
+          <span>{t('panel.compounded', { tokens: formatTokens(event.compoundedInputSaved) })}</span>
         )}
         {event.auxInputTokens + event.auxOutputTokens > 0 && (
           <span>
@@ -71,7 +69,6 @@ function EventRow({ event, t }: { event: CompactionRecord; t: Translator }) {
         )}
         <span>{timeText}</span>
       </div>
-      {event.rationale && <div className="dac-event-rationale">{event.rationale}</div>}
     </div>
   );
 }
@@ -80,7 +77,6 @@ export function SavingsPanel({
   sessionId,
   session,
   global,
-  algorithm,
   loading,
   error,
   t,
@@ -108,10 +104,9 @@ export function SavingsPanel({
 
   if (!sessionId) {
     return (
-      <div className="dac-panel">
+      <div className="dac dac-panel">
         <div className="dac-empty">
           <strong>{t('panel.noSessionTitle')}</strong>
-          <span>{t('panel.noSessionDesc')}</span>
         </div>
       </div>
     );
@@ -128,18 +123,13 @@ export function SavingsPanel({
   const pressurePct = contextWindow > 0 ? Math.min(100, Math.round((surfaceTokens / contextWindow) * 100)) : 0;
 
   return (
-    <div className="dac-panel">
+    <div className="dac dac-panel">
       <div className="dac-panel-head">
         <div className="dac-panel-title">
-          <Sparkles size={15} className="dac-pill-icon" />
-          <div>
-            <h2>{t('panel.title')}</h2>
-            {algorithm && (
-              <div className="dac-panel-sub">
-                {algorithm.name}@{algorithm.version}
-              </div>
-            )}
-          </div>
+          <span className="dac-brand-icon" aria-hidden="true">
+            <Sparkles size={14} />
+          </span>
+          <h2>{t('panel.title')}</h2>
         </div>
         <div className="dac-panel-actions">
           <button
@@ -147,6 +137,7 @@ export function SavingsPanel({
             className="dac-icon-btn"
             onClick={() => void onRefresh()}
             title={t('panel.refresh')}
+            aria-label={t('panel.refresh')}
             disabled={loading}
           >
             <RefreshCw size={13} />
@@ -156,6 +147,7 @@ export function SavingsPanel({
             className="dac-icon-btn"
             onClick={() => void onResetStats()}
             title={t('panel.reset')}
+            aria-label={t('panel.reset')}
             disabled={busy}
           >
             <RotateCcw size={13} />
@@ -163,12 +155,20 @@ export function SavingsPanel({
         </div>
       </div>
 
-      {error && <div className="dac-banner" data-kind="error">{error}</div>}
-      {notice && <div className="dac-banner" data-kind="info">{notice}</div>}
+      {error && (
+        <div className="dac-message" data-kind="error" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="dac-message" data-kind="success" role="status">
+          {notice}
+        </div>
+      )}
 
       <div className="dac-hero">
         <div className="dac-hero-label">{t('panel.netSavedLabel')}</div>
-        <div className="dac-hero-value">
+        <div className="dac-hero-value dac-mono dac-num">
           {formatTokens(netSaved)}
           <small>{t('panel.tokensUnit')}</small>
           {ratePct > 0 && <span className="dac-hero-rate">-{formatPercent(ratePct)}</span>}
@@ -181,20 +181,20 @@ export function SavingsPanel({
       <div className="dac-metrics">
         <div className="dac-metric">
           <span className="dac-metric-label">{t('panel.directReduced')}</span>
-          <span className="dac-metric-value">{formatTokens(directReduced)}</span>
+          <span className="dac-metric-value dac-mono dac-num">{formatTokens(directReduced)}</span>
         </div>
         <div className="dac-metric">
           <span className="dac-metric-label">{t('panel.compoundedSaved')}</span>
-          <span className="dac-metric-value">{formatTokens(compounded)}</span>
+          <span className="dac-metric-value dac-mono dac-num">{formatTokens(compounded)}</span>
         </div>
         <div className="dac-metric">
           <span className="dac-metric-label">{t('panel.auxSpent')}</span>
-          <span className="dac-metric-value">{formatTokens(auxSpent)}</span>
+          <span className="dac-metric-value dac-mono dac-num">{formatTokens(auxSpent)}</span>
         </div>
         <div className="dac-metric">
           <span className="dac-metric-label">{t('panel.actionsCount')}</span>
-          <span className="dac-metric-value">
-            {(session?.compactionCount ?? 0)} / {(session?.pruneCount ?? 0)}
+          <span className="dac-metric-value dac-mono dac-num">
+            {session?.compactionCount ?? 0} / {session?.pruneCount ?? 0}
           </span>
         </div>
       </div>
@@ -203,7 +203,7 @@ export function SavingsPanel({
         <div className="dac-section">
           <div className="dac-section-head">
             <span>{t('panel.contextPressure')}</span>
-            <span>
+            <span className="dac-mono dac-num">
               {formatTokens(surfaceTokens)} / {formatTokens(contextWindow)} ({pressurePct}%)
             </span>
           </div>
@@ -249,7 +249,7 @@ export function SavingsPanel({
       <div className="dac-section">
         <div className="dac-section-head">
           <span>{t('panel.historyTitle')}</span>
-          <span>{session?.recentEvents?.length ?? 0}</span>
+          <span className="dac-num">{session?.recentEvents?.length ?? 0}</span>
         </div>
         {!session?.recentEvents || session.recentEvents.length === 0 ? (
           <div className="dac-empty-inline">{t('panel.historyEmpty')}</div>
