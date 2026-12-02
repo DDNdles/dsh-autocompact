@@ -1,71 +1,24 @@
 {
   "meta": {
     "title": "Auto Compact",
-    "description": "Automatically prune noisy tool output, compact conversation epochs with a structured memory ledger, and integrate saved tokens into Token Usage",
+    "description": "RTK tool-output pruning, model-callable compact_context tool, and new-message task-switch compaction with native Token Usage savings display",
     "detail": "docs/DETAIL.md"
   },
   "loading": "Loading…",
-  "tab": {
-    "title": "Token Savings"
-  },
   "usage": {
     "saved": "Auto-compact saved",
     "breakdown": "Direct / Compounded",
-    "actions": "Compactions / Prunes",
-    "lifetime": "Lifetime saved",
-    "openDetail": "Open savings & memory ↗"
-  },
-  "panel": {
-    "title": "Auto-Compact & Memory",
-    "refresh": "Refresh stats",
-    "reset": "Reset session stats",
-    "netSavedLabel": "Session Net Tokens Saved",
-    "tokensUnit": "tokens",
-    "lifetimeSaved": "Lifetime net saved: {tokens} tokens",
-    "directReduced": "Direct Reduction",
-    "compoundedSaved": "Compounded Saved",
-    "auxSpent": "Auxiliary Cost",
-    "actionsCount": "Compactions / Prunes",
-    "contextPressure": "Context Pressure",
-    "manualTitle": "Compact Now",
-    "manualPlaceholder": "Optional: focus or constraints to preserve…",
-    "compactNow": "Compact",
-    "compacting": "Compacting…",
-    "compactDone": "Compaction finished",
-    "memoryTitle": "Enhanced Memory Snapshot",
-    "historyTitle": "Compaction & Prune Timeline",
-    "historyEmpty": "No compactions or tool-result prunes yet in this session",
-    "compounded": "compounded {tokens}",
-    "auxCost": "aux {tokens}",
-    "noSessionTitle": "No Active Session"
-  },
-  "trigger": {
-    "task-boundary": "Task Boundary",
-    "model-tool": "Model Tool",
-    "tool-prune": "Tool Output Prune",
-    "pressure": "Context Pressure",
-    "overflow": "Overflow Recovery",
-    "manual": "Manual",
-    "hybrid": "Hybrid",
-    "none": "No-op"
+    "actions": "Compactions / Prunes"
   },
   "settings": {
     "nav": "Auto Compact",
     "title": "Auto Compact Settings",
     "saved": "Saved",
-    "defaultTag": "Default",
-    "strategyTitle": "Algorithm Policies",
+    "featuresTitle": "Features",
     "enabled": "Enable auto-compaction",
-    "mode": {
-      "title": "Compaction aggressiveness",
-      "conservative": "Conservative",
-      "balanced": "Balanced",
-      "aggressive": "Aggressive"
-    },
     "showPill": "Show savings in Token Usage",
-    "taskBoundary": "Task-boundary compaction",
-    "modelTool": "Model-initiated compact tool",
-    "toolPruning": "Smart tool-output pruning",
-    "memoryEnhancement": "Structured memory enhancement"
+    "rtk": "RTK tool-output pruning",
+    "compactTool": "Model compact_context tool",
+    "newTaskReview": "New-message review (compact on new task)"
   }
 }

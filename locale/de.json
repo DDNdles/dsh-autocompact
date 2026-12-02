@@ -1,71 +1,24 @@
 {
   "meta": {
-    "title": "Auto-Kompaktierung",
-    "description": "Kürzt redundanten Kontext und Tool-Ausgaben automatisch, pflegt ein strukturiertes Gedächtnis und integriert eingesparte Tokens in die Token-Nutzung",
+    "title": "Automatische Komprimierung",
+    "description": "RTK-Toolausgabe-Kürzung, compact_context-Tool für das Modell und Aufgabenwechsel-Prüfung bei neuen Nachrichten",
     "detail": "docs/DETAIL.md"
   },
   "loading": "Wird geladen…",
-  "tab": {
-    "title": "Token-Ersparnis"
-  },
   "usage": {
-    "saved": "Durch Auto-Kompaktierung gespart",
+    "saved": "Automatisch gespart",
     "breakdown": "Direkt / Kumuliert",
-    "actions": "Kompakt. / Kürzungen",
-    "lifetime": "Gesamt gespart",
-    "openDetail": "Details zu Ersparnis & Speicher ↗"
-  },
-  "panel": {
-    "title": "Auto-Kompaktierung & Speicher",
-    "refresh": "Statistiken aktualisieren",
-    "reset": "Sitzungsstatistik zurücksetzen",
-    "netSavedLabel": "Netto gesparte Tokens",
-    "tokensUnit": "Tokens",
-    "lifetimeSaved": "Gesamt netto gespart: {tokens} Tokens",
-    "directReduced": "Direkte Reduktion",
-    "compoundedSaved": "Kumulierte Ersparnis",
-    "auxSpent": "Hilfsverbrauch",
-    "actionsCount": "Kompaktierungen / Kürzungen",
-    "contextPressure": "Kontextauslastung",
-    "manualTitle": "Jetzt kompaktieren",
-    "manualPlaceholder": "Optional: Wichtige Ziele oder Regeln…",
-    "compactNow": "Kompaktieren",
-    "compacting": "Kompaktiere…",
-    "compactDone": "Kompaktierung abgeschlossen",
-    "memoryTitle": "Erweiterter Speicher-Snapshot",
-    "historyTitle": "Kompaktierungsverlauf",
-    "historyEmpty": "Noch keine Kompaktierungen oder Kürzungen in dieser Sitzung",
-    "compounded": "kumuliert {tokens}",
-    "auxCost": "Hilfs {tokens}",
-    "noSessionTitle": "Keine aktive Sitzung"
-  },
-  "trigger": {
-    "task-boundary": "Aufgabenwechsel",
-    "model-tool": "Modell-Werkzeug",
-    "tool-prune": "Tool-Kürzung",
-    "pressure": "Kontextdruck",
-    "overflow": "Überlauf-Rettung",
-    "manual": "Manuell",
-    "hybrid": "Hybrid",
-    "none": "Keine Aktion"
+    "actions": "Komprimierungen / Kürzungen"
   },
   "settings": {
-    "nav": "Auto-Kompaktierung",
-    "title": "Einstellungen für Auto-Kompaktierung",
+    "nav": "Auto-Komprimierung",
+    "title": "Auto-Komprimierung",
     "saved": "Gespeichert",
-    "defaultTag": "Standard",
-    "strategyTitle": "Algorithmus-Richtlinien",
-    "enabled": "Auto-Kompaktierung aktivieren",
-    "mode": {
-      "title": "Kompaktierungsstärke",
-      "conservative": "Konservativ",
-      "balanced": "Ausgewogen",
-      "aggressive": "Aggressiv"
-    },
+    "featuresTitle": "Funktionen",
+    "enabled": "Automatische Komprimierung aktivieren",
     "showPill": "Ersparnis in Token-Nutzung anzeigen",
-    "taskBoundary": "Kompaktierung bei Aufgabenwechsel",
-    "modelTool": "Modell-Kompaktierungswerkzeug erlauben",
-    "toolPruning": "Intelligente Tool-Ausgaben-Kürzung",
-    "memoryEnhancement": "Strukturierte Speichererweiterung"
+    "rtk": "RTK-Toolausgabe-Kürzung",
+    "compactTool": "compact_context-Tool für das Modell",
+    "newTaskReview": "Prüfung neuer Nachrichten (bei neuer Aufgabe komprimieren)"
   }
 }

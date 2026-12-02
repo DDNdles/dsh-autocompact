@@ -1,70 +1,43 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {
-  DEFAULT_ALGORITHM_CONFIG,
-  type AlgorithmConfig,
-  type CompactionMode,
-} from '../algorithm/contracts.js';
 
-export interface AutocompactSettings extends AlgorithmConfig {
+export interface AutocompactSettings {
+  enabled: boolean;
+  enableRtk: boolean;
+  enableCompactTool: boolean;
+  enableNewTaskReview: boolean;
   showSavingsPill: boolean;
 }
 
 export type AutocompactSettingsPatch = Partial<AutocompactSettings>;
 
 export const DEFAULT_SETTINGS: Readonly<AutocompactSettings> = Object.freeze({
-  ...DEFAULT_ALGORITHM_CONFIG,
+  enabled: true,
+  enableRtk: true,
+  enableCompactTool: true,
+  enableNewTaskReview: true,
   showSavingsPill: true,
 });
 
-const VALID_MODES = new Set<CompactionMode>(['conservative', 'balanced', 'aggressive']);
+function readBool(input: Record<string, unknown>, keys: readonly string[], fallback: boolean): boolean {
+  for (const key of keys) {
+    if (typeof input[key] === 'boolean') return input[key] as boolean;
+  }
+  return fallback;
+}
 
 export function normalizeSettings(raw: unknown): AutocompactSettings {
   const input = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const mode =
-    typeof input.mode === 'string' && VALID_MODES.has(input.mode as CompactionMode)
-      ? (input.mode as CompactionMode)
-      : DEFAULT_SETTINGS.mode;
-  const targetPressureRatio =
-    typeof input.targetPressureRatio === 'number' &&
-    Number.isFinite(input.targetPressureRatio) &&
-    input.targetPressureRatio >= 0.25 &&
-    input.targetPressureRatio <= 0.95
-      ? input.targetPressureRatio
-      : DEFAULT_SETTINGS.targetPressureRatio;
-  const minTokensToCompact =
-    typeof input.minTokensToCompact === 'number' &&
-    Number.isFinite(input.minTokensToCompact) &&
-    input.minTokensToCompact >= 500 &&
-    input.minTokensToCompact <= 100000
-      ? Math.round(input.minTokensToCompact)
-      : DEFAULT_SETTINGS.minTokensToCompact;
-
   return {
-    enabled: typeof input.enabled === 'boolean' ? input.enabled : DEFAULT_SETTINGS.enabled,
-    mode,
-    enableTaskBoundaryDetection:
-      typeof input.enableTaskBoundaryDetection === 'boolean'
-        ? input.enableTaskBoundaryDetection
-        : DEFAULT_SETTINGS.enableTaskBoundaryDetection,
-    enableModelTool:
-      typeof input.enableModelTool === 'boolean'
-        ? input.enableModelTool
-        : DEFAULT_SETTINGS.enableModelTool,
-    enableToolPruning:
-      typeof input.enableToolPruning === 'boolean'
-        ? input.enableToolPruning
-        : DEFAULT_SETTINGS.enableToolPruning,
-    enableMemoryEnhancement:
-      typeof input.enableMemoryEnhancement === 'boolean'
-        ? input.enableMemoryEnhancement
-        : DEFAULT_SETTINGS.enableMemoryEnhancement,
-    targetPressureRatio,
-    minTokensToCompact,
-    showSavingsPill:
-      typeof input.showSavingsPill === 'boolean'
-        ? input.showSavingsPill
-        : DEFAULT_SETTINGS.showSavingsPill,
+    enabled: readBool(input, ['enabled'], DEFAULT_SETTINGS.enabled),
+    enableRtk: readBool(input, ['enableRtk', 'enableToolPruning'], DEFAULT_SETTINGS.enableRtk),
+    enableCompactTool: readBool(input, ['enableCompactTool', 'enableModelTool'], DEFAULT_SETTINGS.enableCompactTool),
+    enableNewTaskReview: readBool(
+      input,
+      ['enableNewTaskReview', 'enableTaskBoundaryDetection'],
+      DEFAULT_SETTINGS.enableNewTaskReview,
+    ),
+    showSavingsPill: readBool(input, ['showSavingsPill'], DEFAULT_SETTINGS.showSavingsPill),
   };
 }
 

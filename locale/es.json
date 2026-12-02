@@ -1,71 +1,24 @@
 {
   "meta": {
-    "title": "Autocompactación",
-    "description": "Compacta el contexto redundante y las salidas ruidosas de herramientas, mantiene memoria estructurada e integra los tokens ahorrados en Uso de tokens",
+    "title": "Compresión automática",
+    "description": "Recorte RTK de salidas de herramientas, herramienta compact_context para el modelo y revisión de nuevos mensajes",
     "detail": "docs/DETAIL.md"
   },
   "loading": "Cargando…",
-  "tab": {
-    "title": "Ahorro de tokens"
-  },
   "usage": {
-    "saved": "Ahorrado por autocompactación",
-    "breakdown": "Directo / Compuesto",
-    "actions": "Compact. / Podas",
-    "lifetime": "Total ahorrado",
-    "openDetail": "Ver ahorro y memoria ↗"
-  },
-  "panel": {
-    "title": "Autocompactación y Memoria",
-    "refresh": "Actualizar estadísticas",
-    "reset": "Reiniciar estadísticas de sesión",
-    "netSavedLabel": "Tokens netos ahorrados",
-    "tokensUnit": "tokens",
-    "lifetimeSaved": "Ahorro neto total: {tokens} tokens",
-    "directReduced": "Reducción directa",
-    "compoundedSaved": "Ahorro compuesto",
-    "auxSpent": "Costo auxiliar",
-    "actionsCount": "Compactaciones / Podas",
-    "contextPressure": "Uso de contexto",
-    "manualTitle": "Compactar ahora",
-    "manualPlaceholder": "Opcional: foco o restricciones a preservar…",
-    "compactNow": "Compactar",
-    "compacting": "Compactando…",
-    "compactDone": "Compactación completada",
-    "memoryTitle": "Instantánea de memoria",
-    "historyTitle": "Historial de compactación",
-    "historyEmpty": "Aún no hay compactaciones ni podas en esta sesión",
-    "compounded": "compuesto {tokens}",
-    "auxCost": "aux {tokens}",
-    "noSessionTitle": "Sin sesión activa"
-  },
-  "trigger": {
-    "task-boundary": "Cambio de tarea",
-    "model-tool": "Herramienta del modelo",
-    "tool-prune": "Poda de herramientas",
-    "pressure": "Presión de contexto",
-    "overflow": "Recuperación por desborde",
-    "manual": "Manual",
-    "hybrid": "Híbrido",
-    "none": "Sin acción"
+    "saved": "Ahorro automático",
+    "breakdown": "Directo / Acumulado",
+    "actions": "Compresiones / Recortes"
   },
   "settings": {
-    "nav": "Autocompactación",
-    "title": "Ajustes de autocompactación",
+    "nav": "Compresión automática",
+    "title": "Ajustes de compresión automática",
     "saved": "Guardado",
-    "defaultTag": "Predeterminado",
-    "strategyTitle": "Políticas del algoritmo",
-    "enabled": "Activar autocompactación",
-    "mode": {
-      "title": "Intensidad de compactación",
-      "conservative": "Conservadora",
-      "balanced": "Equilibrada",
-      "aggressive": "Agresiva"
-    },
+    "featuresTitle": "Funciones",
+    "enabled": "Activar compresión automática",
     "showPill": "Mostrar ahorro en Uso de tokens",
-    "taskBoundary": "Compactar al cambiar de tarea",
-    "modelTool": "Permitir herramienta de compactación del modelo",
-    "toolPruning": "Poda inteligente de salidas de herramientas",
-    "memoryEnhancement": "Mejora de memoria estructurada"
+    "rtk": "Recorte RTK de salidas de herramientas",
+    "compactTool": "Herramienta compact_context para el modelo",
+    "newTaskReview": "Revisión de nuevos mensajes (comprimir si es nueva tarea)"
   }
 }

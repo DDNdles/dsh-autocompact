@@ -1,71 +1,24 @@
 {
   "meta": {
     "title": "自動コンテキスト圧縮",
-    "description": "冗長な会話履歴とツール出力を自動圧縮し、構造化メモリ台帳とトークン節約量を Token 使用量に統合表示",
+    "description": "RTK ツール出力トリミング、モデル向け compact_context ツール、新規メッセージのタスク切替判定による自動圧縮",
     "detail": "docs/DETAIL.md"
   },
   "loading": "読み込み中…",
-  "tab": {
-    "title": "節約とメモリ"
-  },
   "usage": {
-    "saved": "自動圧縮で節約",
+    "saved": "自動圧縮による節約",
     "breakdown": "直接 / 累積節約",
-    "actions": "圧縮 / 剪定",
-    "lifetime": "累計節約",
-    "openDetail": "節約とメモリ詳細を開く ↗"
-  },
-  "panel": {
-    "title": "自動圧縮とメモリ",
-    "refresh": "統計を更新",
-    "reset": "本セッション統計をリセット",
-    "netSavedLabel": "本セッション純節約トークン",
-    "tokensUnit": "tokens",
-    "lifetimeSaved": "累計純節約 {tokens} tokens",
-    "directReduced": "直接削減",
-    "compoundedSaved": "累積節約",
-    "auxSpent": "補助消費",
-    "actionsCount": "圧縮 / 剪定回数",
-    "contextPressure": "コンテキスト使用率",
-    "manualTitle": "今すぐ圧縮",
-    "manualPlaceholder": "任意：優先して保持する制約や要点…",
-    "compactNow": "今すぐ圧縮",
-    "compacting": "圧縮中…",
-    "compactDone": "圧縮が完了しました",
-    "memoryTitle": "強化メモリスナップショット",
-    "historyTitle": "圧縮・剪定履歴",
-    "historyEmpty": "このセッションではまだ圧縮や剪定が実行されていません",
-    "compounded": "累積 {tokens}",
-    "auxCost": "補助 {tokens}",
-    "noSessionTitle": "セッション未選択"
-  },
-  "trigger": {
-    "task-boundary": "タスク切替圧縮",
-    "model-tool": "モデル主導圧縮",
-    "tool-prune": "ツール出力剪定",
-    "pressure": "コンテキスト圧圧縮",
-    "overflow": "オーバーフロー復旧",
-    "manual": "手動圧縮",
-    "hybrid": "ハイブリッド圧縮",
-    "none": "操作なし"
+    "actions": "圧縮 / 剪定回数"
   },
   "settings": {
     "nav": "自動圧縮",
     "title": "自動圧縮設定",
-    "saved": "保存済み",
-    "defaultTag": "既定",
-    "strategyTitle": "アルゴリズム戦略",
-    "enabled": "自動圧縮を有効化",
-    "mode": {
-      "title": "圧縮強度",
-      "conservative": "控えめ",
-      "balanced": "バランス",
-      "aggressive": "積極的"
-    },
-    "showPill": "トークン使用量に節約量を表示",
-    "taskBoundary": "タスク切替時の自動圧縮",
-    "modelTool": "モデルからの圧縮ツール呼び出しを許可",
-    "toolPruning": "ツール出力のスマート剪定",
-    "memoryEnhancement": "構造化メモリ強化"
+    "saved": "保存しました",
+    "featuresTitle": "機能",
+    "enabled": "自動圧縮を有効にする",
+    "showPill": "トークン使用量に節約を表示",
+    "rtk": "RTK ツール出力トリミング",
+    "compactTool": "モデル用 compact_context ツール",
+    "newTaskReview": "新規メッセージ審査（新タスク判定時に圧縮）"
   }
 }

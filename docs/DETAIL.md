@@ -1,8 +1,8 @@
 ![Native Token Usage dialog with integrated auto-compact savings and native Settings panel](preview.svg)
 
-## Highlights
+## Core Features
 
-- **Immutable epoch-chunk compaction & cache-stable pruning**: Powered by `epoch-memory-compactor@3.0.0`, combining RTK-style single-pass tool-result pruning, pressure-gated & cooldown-tracked primary-model review (Fail-Fast), and bounded 20k parallel epoch summarization (never re-summarizing old checkpoints, with reasoning-model token headroom)
-- **Cross-epoch structured memory ledger**: Preserve key paths, identifiers, constraints, and decisions while automatically superseding outdated facts on late user corrections
-- **Model-initiated compaction & `/compact` replacement**: Replaces DSH's built-in compaction engine and `/compact [<focus>]` command while exposing aggressiveness profiles, strategy toggles, and the `compact_context` tool for full-history compaction and fact pinning
-- **Native Token Usage integration**: Display per-session auto-compaction net savings directly inside DSH's native Token Usage dialog without extra pills or sidebars, while retaining the cross-session global savings RPC API
+- **RTK tool-output pruning**: Replaces built-in `tool-result-pruner` with single-pass, cache-stable pruning on the latest unread tool outputs (preserving `skill`, normal `read`, and normal `glob`, while cleaning noisy shell/grep/web/lockfile blobs)
+- **Model-callable `compact_context` tool**: Exposes a lightweight tool so the model can compact earlier history on demand after finishing a subtask or bulky exploration, with zero system-prompt bloat
+- **New-message task-switch review**: On each new user turn, asks the active primary model whether the message starts a new task (strict JSON, fail-fast) and compacts prior history if true
+- **Native settings & Token Usage integration**: Leaves DSH's built-in `/compact` and overflow compaction untouched, adds 3 clean toggles in Settings, and displays live session token savings inside the native Token Usage dialog

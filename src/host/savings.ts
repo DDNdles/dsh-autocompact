@@ -1,26 +1,19 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import type { AuxLlmUsage, CompactionTrigger } from '../algorithm/contracts.js';
 
-export interface CompactionRecord {
-  id: string;
-  timestampMs: number;
-  turn: number;
-  kind: 'compact' | 'prune';
-  trigger: CompactionTrigger;
-  rationale: string;
-  shadowedNodes: number;
-  shadowedTokens: number;
-  replacementTokens: number;
-  directTokensReduced: number;
-  auxInputTokens: number;
-  auxOutputTokens: number;
-  auxCachedTokens: number;
-  auxCalls: number;
-  stepsElapsedAfter: number;
-  compoundedInputSaved: number;
+export interface AuxUsage {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
 }
+
+export const ZERO_AUX_USAGE: Readonly<AuxUsage> = Object.freeze({
+  calls: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  cachedTokens: 0,
+});
 
 export interface SessionSavingsSnapshot {
   sessionId: string;
@@ -36,8 +29,6 @@ export interface SessionSavingsSnapshot {
   currentSurfaceTokens: number;
   contextWindow: number;
   pressureRatio: number;
-  memorySummaryPreview: string;
-  recentEvents: CompactionRecord[];
   updatedAt: number;
 }
 
@@ -62,29 +53,11 @@ interface InternalSessionState {
   observedInputTokens: number;
   currentSurfaceTokens: number;
   contextWindow: number;
-  memorySummaryPreview: string;
-  events: CompactionRecord[];
-  /** Running sum of net active surface token reduction currently avoiding re-transmission on every new LLM step. */
   activeReducedTokensPerStep: number;
   updatedAt: number;
 }
 
-const MAX_RECENT_EVENTS = 30;
 const MAX_PERSISTED_SESSIONS = 200;
-
-export interface HydratedSessionInput {
-  sessionId: string;
-  compactionCount: number;
-  pruneCount: number;
-  directTokensReduced: number;
-  cumulativeInputTokensSaved: number;
-  auxTokensSpent?: number;
-  observedInputTokens: number;
-  activeReducedTokensPerStep: number;
-  currentSurfaceTokens?: number;
-  contextWindow?: number;
-  updatedAt?: number;
-}
 
 export class SavingsTracker {
   private readonly sessions = new Map<string, InternalSessionState>();
@@ -140,11 +113,11 @@ export class SavingsTracker {
 
     try {
       const rawSessions = await fs.readFile(this.sessionsFilePath, 'utf8');
-      const parsedSessions = JSON.parse(rawSessions);
-      const list: unknown[] = Array.isArray(parsedSessions)
-        ? parsedSessions
-        : parsedSessions && typeof parsedSessions === 'object' && Array.isArray(parsedSessions.sessions)
-          ? parsedSessions.sessions
+      const parsed = JSON.parse(rawSessions);
+      const list: unknown[] = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === 'object' && Array.isArray(parsed.sessions)
+          ? parsed.sessions
           : [];
       for (const item of list) {
         if (!item || typeof item !== 'object') continue;
@@ -152,7 +125,6 @@ export class SavingsTracker {
         const sid = typeof rec.sessionId === 'string' ? rec.sessionId : '';
         if (!sid) continue;
         const direct = Math.max(0, Number(rec.directTokensReduced) || 0);
-        const active = Math.max(0, Number(rec.activeReducedTokensPerStep ?? direct) || 0);
         this.sessions.set(sid, {
           sessionId: sid,
           compactionCount: Math.max(0, Number(rec.compactionCount) || 0),
@@ -163,9 +135,7 @@ export class SavingsTracker {
           observedInputTokens: Math.max(0, Number(rec.observedInputTokens) || 0),
           currentSurfaceTokens: Math.max(0, Number(rec.currentSurfaceTokens) || 0),
           contextWindow: Math.max(0, Number(rec.contextWindow) || 0),
-          memorySummaryPreview: typeof rec.memorySummaryPreview === 'string' ? rec.memorySummaryPreview : '',
-          events: Array.isArray(rec.events) ? (rec.events as CompactionRecord[]).slice(0, MAX_RECENT_EVENTS) : [],
-          activeReducedTokensPerStep: active,
+          activeReducedTokensPerStep: Math.max(0, Number(rec.activeReducedTokensPerStep ?? direct) || 0),
           updatedAt: Number(rec.updatedAt) || Date.now(),
         });
         this.knownSessionIds.add(sid);
@@ -175,23 +145,31 @@ export class SavingsTracker {
     }
   }
 
-  hydrateSession(input: HydratedSessionInput): void {
+  hydrateSession(input: {
+    sessionId: string;
+    compactionCount: number;
+    pruneCount: number;
+    directTokensReduced: number;
+    cumulativeInputTokensSaved: number;
+    auxTokensSpent?: number;
+    observedInputTokens: number;
+    activeReducedTokensPerStep: number;
+    currentSurfaceTokens?: number;
+    contextWindow?: number;
+    updatedAt?: number;
+  }): void {
     if (!input.sessionId || this.sessions.has(input.sessionId)) return;
-    const direct = Math.max(0, Math.round(input.directTokensReduced));
-    const active = Math.max(0, Math.round(input.activeReducedTokensPerStep));
     this.sessions.set(input.sessionId, {
       sessionId: input.sessionId,
       compactionCount: Math.max(0, Math.round(input.compactionCount)),
       pruneCount: Math.max(0, Math.round(input.pruneCount)),
-      directTokensReduced: direct,
+      directTokensReduced: Math.max(0, Math.round(input.directTokensReduced)),
       cumulativeInputTokensSaved: Math.max(0, Math.round(input.cumulativeInputTokensSaved)),
       auxTokensSpent: Math.max(0, Math.round(input.auxTokensSpent ?? 0)),
       observedInputTokens: Math.max(0, Math.round(input.observedInputTokens)),
       currentSurfaceTokens: Math.max(0, Math.round(input.currentSurfaceTokens ?? 0)),
       contextWindow: Math.max(0, Math.round(input.contextWindow ?? 0)),
-      memorySummaryPreview: '',
-      events: [],
-      activeReducedTokensPerStep: active,
+      activeReducedTokensPerStep: Math.max(0, Math.round(input.activeReducedTokensPerStep)),
       updatedAt: input.updatedAt ?? Date.now(),
     });
     this.knownSessionIds.add(input.sessionId);
@@ -211,17 +189,9 @@ export class SavingsTracker {
 
     const persistedSessions = [...this.sessions.values()]
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, MAX_PERSISTED_SESSIONS)
-      .map((s) => ({
-        ...s,
-        events: s.events.slice(0, MAX_RECENT_EVENTS),
-      }));
+      .slice(0, MAX_PERSISTED_SESSIONS);
     const tmpSessions = `${this.sessionsFilePath}.tmp-${suffix}`;
-    await fs.writeFile(
-      tmpSessions,
-      `${JSON.stringify({ version: 1, sessions: persistedSessions }, null, 2)}\n`,
-      'utf8',
-    );
+    await fs.writeFile(tmpSessions, `${JSON.stringify({ version: 1, sessions: persistedSessions }, null, 2)}\n`, 'utf8');
     await fs.rename(tmpSessions, this.sessionsFilePath);
   }
 
@@ -250,9 +220,7 @@ export class SavingsTracker {
   }
 
   waitForChange(sinceCursor: number, signal?: AbortSignal, timeoutMs = 25000): Promise<number> {
-    if (this.cursor > sinceCursor || signal?.aborted) {
-      return Promise.resolve(this.cursor);
-    }
+    if (this.cursor > sinceCursor || signal?.aborted) return Promise.resolve(this.cursor);
     return new Promise<number>((resolve) => {
       let settled = false;
       const done = () => {
@@ -282,8 +250,6 @@ export class SavingsTracker {
         observedInputTokens: 0,
         currentSurfaceTokens: 0,
         contextWindow: 0,
-        memorySummaryPreview: '',
-        events: [],
         activeReducedTokensPerStep: 0,
         updatedAt: Date.now(),
       };
@@ -294,40 +260,15 @@ export class SavingsTracker {
 
   recordReduction(input: {
     sessionId: string;
-    turn: number;
     kind: 'compact' | 'prune';
-    trigger: CompactionTrigger;
-    rationale: string;
-    shadowedNodes: number;
     shadowedTokens: number;
     replacementTokens: number;
-    auxUsage: AuxLlmUsage;
-  }): CompactionRecord {
+    auxUsage?: AuxUsage;
+  }): void {
     const state = this.ensureSession(input.sessionId);
-    const directTokensReduced = Math.max(0, input.shadowedTokens - input.replacementTokens);
-    const auxTotal = Math.max(
-      0,
-      input.auxUsage.inputTokens + input.auxUsage.cachedTokens + input.auxUsage.outputTokens,
-    );
-
-    const record: CompactionRecord = {
-      id: randomUUID(),
-      timestampMs: Date.now(),
-      turn: input.turn,
-      kind: input.kind,
-      trigger: input.trigger,
-      rationale: input.rationale,
-      shadowedNodes: input.shadowedNodes,
-      shadowedTokens: input.shadowedTokens,
-      replacementTokens: input.replacementTokens,
-      directTokensReduced,
-      auxInputTokens: input.auxUsage.inputTokens,
-      auxOutputTokens: input.auxUsage.outputTokens,
-      auxCachedTokens: input.auxUsage.cachedTokens,
-      auxCalls: input.auxUsage.calls,
-      stepsElapsedAfter: 0,
-      compoundedInputSaved: 0,
-    };
+    const direct = Math.max(0, input.shadowedTokens - input.replacementTokens);
+    const aux = input.auxUsage ?? ZERO_AUX_USAGE;
+    const auxTotal = Math.max(0, aux.inputTokens + aux.cachedTokens + aux.outputTokens);
 
     if (!this.knownSessionIds.has(input.sessionId)) {
       this.knownSessionIds.add(input.sessionId);
@@ -342,43 +283,34 @@ export class SavingsTracker {
       this.globalTotals.totalPrunes += 1;
     }
 
-    state.directTokensReduced += directTokensReduced;
+    const now = Date.now();
+    state.directTokensReduced += direct;
     state.auxTokensSpent += auxTotal;
-    state.activeReducedTokensPerStep += directTokensReduced;
-    state.events.unshift(record);
-    if (state.events.length > MAX_RECENT_EVENTS) {
-      state.events.length = MAX_RECENT_EVENTS;
-    }
-    state.updatedAt = record.timestampMs;
+    state.activeReducedTokensPerStep += direct;
+    state.updatedAt = now;
 
-    this.globalTotals.totalDirectTokensReduced += directTokensReduced;
+    this.globalTotals.totalDirectTokensReduced += direct;
     this.globalTotals.totalAuxTokensSpent += auxTotal;
     this.globalTotals.totalNetTokensSaved =
       this.globalTotals.totalCumulativeInputTokensSaved - this.globalTotals.totalAuxTokensSpent;
-    this.globalTotals.updatedAt = record.timestampMs;
-
+    this.globalTotals.updatedAt = now;
     this.bump();
-    return record;
   }
 
-  recordAuxOverheadOnly(sessionId: string, auxUsage: AuxLlmUsage): void {
+  recordAuxOverheadOnly(sessionId: string, auxUsage: AuxUsage): void {
     const auxTotal = Math.max(0, auxUsage.inputTokens + auxUsage.cachedTokens + auxUsage.outputTokens);
     if (auxTotal === 0) return;
     const state = this.ensureSession(sessionId);
+    const now = Date.now();
     state.auxTokensSpent += auxTotal;
-    state.updatedAt = Date.now();
+    state.updatedAt = now;
     this.globalTotals.totalAuxTokensSpent += auxTotal;
     this.globalTotals.totalNetTokensSaved =
       this.globalTotals.totalCumulativeInputTokensSaved - this.globalTotals.totalAuxTokensSpent;
-    this.globalTotals.updatedAt = state.updatedAt;
+    this.globalTotals.updatedAt = now;
     this.bump();
   }
 
-  /**
-   * Called whenever an assistant step completes in a session.
-   * Every active reduction on the surface avoided re-sending `activeReducedTokensPerStep`
-   * input tokens on this LLM request!
-   */
   recordModelStepCompleted(
     sessionId: string,
     observedInputTokens: number,
@@ -386,46 +318,28 @@ export class SavingsTracker {
     contextWindow: number,
   ): void {
     const state = this.ensureSession(sessionId);
-    if (observedInputTokens > 0) {
-      state.observedInputTokens += observedInputTokens;
-    }
+    if (observedInputTokens > 0) state.observedInputTokens += observedInputTokens;
     if (surfaceTokens > 0) state.currentSurfaceTokens = surfaceTokens;
     if (contextWindow > 0) state.contextWindow = contextWindow;
 
+    const now = Date.now();
     if (observedInputTokens > 0 && state.activeReducedTokensPerStep > 0) {
-      const savedThisStep = state.activeReducedTokensPerStep;
-      state.cumulativeInputTokensSaved += savedThisStep;
-      for (const ev of state.events) {
-        ev.stepsElapsedAfter += 1;
-        ev.compoundedInputSaved += ev.directTokensReduced;
-      }
-      this.globalTotals.totalCumulativeInputTokensSaved += savedThisStep;
+      const saved = state.activeReducedTokensPerStep;
+      state.cumulativeInputTokensSaved += saved;
+      this.globalTotals.totalCumulativeInputTokensSaved += saved;
       this.globalTotals.totalNetTokensSaved =
         this.globalTotals.totalCumulativeInputTokensSaved - this.globalTotals.totalAuxTokensSpent;
-      this.globalTotals.updatedAt = Date.now();
+      this.globalTotals.updatedAt = now;
     }
-    state.updatedAt = Date.now();
+    state.updatedAt = now;
     this.bump();
   }
 
-  updateSessionContext(
-    sessionId: string,
-    surfaceTokens: number,
-    contextWindow: number,
-    memorySummaryPreview?: string,
-  ): void {
+  updateSessionContext(sessionId: string, surfaceTokens: number, contextWindow: number): void {
     const state = this.ensureSession(sessionId);
     state.currentSurfaceTokens = surfaceTokens;
     if (contextWindow > 0) state.contextWindow = contextWindow;
-    if (memorySummaryPreview !== undefined) {
-      state.memorySummaryPreview = memorySummaryPreview;
-    }
     state.updatedAt = Date.now();
-    this.bump();
-  }
-
-  resetSession(sessionId: string): void {
-    this.sessions.delete(sessionId);
     this.bump();
   }
 
@@ -446,20 +360,16 @@ export class SavingsTracker {
         currentSurfaceTokens: 0,
         contextWindow: 0,
         pressureRatio: 0,
-        memorySummaryPreview: '',
-        recentEvents: [],
         updatedAt: Date.now(),
       };
     }
 
-    // Before the first post-compaction step completes, show direct reduction as effective floor for display;
-    // once steps run, cumulativeInputTokensSaved captures true compounding input savings.
     const grossSaved = Math.max(state.cumulativeInputTokensSaved, state.directTokensReduced);
     const netTokensSaved = grossSaved - state.auxTokensSpent;
-    const baselineEstimatedInputTokens = state.observedInputTokens + state.cumulativeInputTokensSaved;
+    const baseline = state.observedInputTokens + state.cumulativeInputTokensSaved;
     const savingsRatePct =
-      baselineEstimatedInputTokens > 0
-        ? Math.round((Math.max(0, state.cumulativeInputTokensSaved - state.auxTokensSpent) / baselineEstimatedInputTokens) * 1000) / 10
+      baseline > 0
+        ? Math.round((Math.max(0, state.cumulativeInputTokensSaved - state.auxTokensSpent) / baseline) * 1000) / 10
         : state.currentSurfaceTokens + state.directTokensReduced > 0
           ? Math.round((state.directTokensReduced / (state.currentSurfaceTokens + state.directTokensReduced)) * 1000) / 10
           : 0;
@@ -473,14 +383,11 @@ export class SavingsTracker {
       auxTokensSpent: state.auxTokensSpent,
       netTokensSaved,
       observedInputTokens: state.observedInputTokens,
-      baselineEstimatedInputTokens,
+      baselineEstimatedInputTokens: baseline,
       savingsRatePct,
       currentSurfaceTokens: state.currentSurfaceTokens,
       contextWindow: state.contextWindow,
-      pressureRatio:
-        state.contextWindow > 0 ? Math.min(1, state.currentSurfaceTokens / state.contextWindow) : 0,
-      memorySummaryPreview: state.memorySummaryPreview,
-      recentEvents: state.events.map((e) => ({ ...e })),
+      pressureRatio: state.contextWindow > 0 ? Math.min(1, state.currentSurfaceTokens / state.contextWindow) : 0,
       updatedAt: state.updatedAt,
     };
   }

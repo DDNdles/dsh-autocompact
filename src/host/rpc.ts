@@ -67,16 +67,6 @@ export class AutocompactRpcService extends TypertRemoteService {
   }
 
   @Remote
-  async compactNow(payload: Payload, signal: AbortSignal) {
-    return this.invoke('compactNow', payload, signal);
-  }
-
-  @Remote
-  async resetStats(payload: Payload, signal: AbortSignal) {
-    return this.invoke('resetStats', payload, signal);
-  }
-
-  @Remote
   async wait(payload: Payload, signal: AbortSignal) {
     return this.invoke('wait', payload, signal);
   }

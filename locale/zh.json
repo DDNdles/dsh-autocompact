@@ -1,71 +1,24 @@
 {
   "meta": {
     "title": "自动上下文压缩",
-    "description": "自动裁剪冗余对话上下文与噪声工具输出，维护跨纪元结构化记忆账本，并将省流统计融入 Token 用量详情",
+    "description": "RTK 工具输出剪枝、模型自主 compact_context 压缩工具与新消息任务切换自动压缩，并在 Token 用量详情中展示省流",
     "detail": "docs/DETAIL.zh.md"
   },
   "loading": "加载中…",
-  "tab": {
-    "title": "省流与记忆"
-  },
   "usage": {
     "saved": "自动压缩已省",
     "breakdown": "直减 / 复利省",
-    "actions": "压缩 / 剪枝",
-    "lifetime": "历史累计已省",
-    "openDetail": "查看省流与记忆详情 ↗"
-  },
-  "panel": {
-    "title": "上下文压缩与省流",
-    "refresh": "刷新统计",
-    "reset": "重置本会话统计",
-    "netSavedLabel": "本会话净省 Token",
-    "tokensUnit": "tokens",
-    "lifetimeSaved": "历史累计净省 {tokens} tokens",
-    "directReduced": "单次直接裁剪",
-    "compoundedSaved": "多轮复利节省",
-    "auxSpent": "辅助算法消耗",
-    "actionsCount": "压缩 / 剪枝次数",
-    "contextPressure": "当前上下文占用",
-    "manualTitle": "立即压缩上下文",
-    "manualPlaceholder": "可选：重点保留的主题或约束…",
-    "compactNow": "立即压缩",
-    "compacting": "压缩中…",
-    "compactDone": "压缩已完成",
-    "memoryTitle": "增强记忆快照",
-    "historyTitle": "压缩与剪枝记录",
-    "historyEmpty": "本会话尚未触发压缩或工具输出剪枝",
-    "compounded": "复利省 {tokens}",
-    "auxCost": "辅助 {tokens}",
-    "noSessionTitle": "未选中会话"
-  },
-  "trigger": {
-    "task-boundary": "任务切换压缩",
-    "model-tool": "模型主动压缩",
-    "tool-prune": "工具输出剪枝",
-    "pressure": "上下文压力压缩",
-    "overflow": "溢出恢复压缩",
-    "manual": "手动压缩",
-    "hybrid": "混合策略压缩",
-    "none": "无操作"
+    "actions": "压缩 / 剪枝"
   },
   "settings": {
     "nav": "自动压缩",
     "title": "自动压缩设置",
     "saved": "已保存",
-    "defaultTag": "默认",
-    "strategyTitle": "算法策略",
+    "featuresTitle": "核心能力",
     "enabled": "启用自动压缩",
-    "mode": {
-      "title": "压缩策略强度",
-      "conservative": "保守",
-      "balanced": "均衡",
-      "aggressive": "激进"
-    },
     "showPill": "在 Token 用量中展示省流",
-    "taskBoundary": "新任务边界自动压缩",
-    "modelTool": "允许模型主动调用压缩工具",
-    "toolPruning": "工具输出智能剪枝",
-    "memoryEnhancement": "结构化记忆增强"
+    "rtk": "RTK 工具输出剪枝",
+    "compactTool": "注册给模型的 compact_context 压缩工具",
+    "newTaskReview": "用户新消息审查（判定新任务即压缩）"
   }
 }

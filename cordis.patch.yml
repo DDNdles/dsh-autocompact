@@ -1,8 +1,4 @@
-- id: compaction-basic
-  disabled: true
 - id: tool-result-pruner
-  disabled: true
-- id: command-compact
   disabled: true
 - insert:
     - id: dsh-autocompact

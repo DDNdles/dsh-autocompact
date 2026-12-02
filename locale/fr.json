@@ -1,71 +1,24 @@
 {
   "meta": {
-    "title": "Compactage automatique",
-    "description": "Compacte automatiquement le contexte redondant et les sorties d'outils bruyantes, maintient une mémoire structurée et intègre les tokens économisés dans Utilisation des tokens",
+    "title": "Compression automatique",
+    "description": "Élagage RTK des sorties d'outils, outil compact_context pour le modèle et revue des nouveaux messages",
     "detail": "docs/DETAIL.md"
   },
   "loading": "Chargement…",
-  "tab": {
-    "title": "Économies de tokens"
-  },
   "usage": {
-    "saved": "Économisé par compactage",
+    "saved": "Économisé (auto)",
     "breakdown": "Direct / Cumulé",
-    "actions": "Compact. / Élagages",
-    "lifetime": "Total économisé",
-    "openDetail": "Voir économies & mémoire ↗"
-  },
-  "panel": {
-    "title": "Compactage & Mémoire",
-    "refresh": "Actualiser les statistiques",
-    "reset": "Réinitialiser la session",
-    "netSavedLabel": "Tokens nets économisés",
-    "tokensUnit": "tokens",
-    "lifetimeSaved": "Total net économisé : {tokens} tokens",
-    "directReduced": "Réduction directe",
-    "compoundedSaved": "Économie cumulée",
-    "auxSpent": "Coût auxiliaire",
-    "actionsCount": "Compactages / Élagages",
-    "contextPressure": "Pression du contexte",
-    "manualTitle": "Compacter maintenant",
-    "manualPlaceholder": "Optionnel : contraintes ou sujet à préserver…",
-    "compactNow": "Compacter",
-    "compacting": "Compactage…",
-    "compactDone": "Compactage terminé",
-    "memoryTitle": "Instantané mémoire",
-    "historyTitle": "Historique des opérations",
-    "historyEmpty": "Aucun compactage ni élagage dans cette session",
-    "compounded": "cumulé {tokens}",
-    "auxCost": "aux {tokens}",
-    "noSessionTitle": "Aucune session active"
-  },
-  "trigger": {
-    "task-boundary": "Changement de tâche",
-    "model-tool": "Outil du modèle",
-    "tool-prune": "Élagage d'outils",
-    "pressure": "Pression du contexte",
-    "overflow": "Récupération de dépassement",
-    "manual": "Manuel",
-    "hybrid": "Hybride",
-    "none": "Aucune action"
+    "actions": "Compressions / Élagages"
   },
   "settings": {
-    "nav": "Compactage auto",
-    "title": "Paramètres de compactage automatique",
+    "nav": "Compression auto",
+    "title": "Paramètres de compression automatique",
     "saved": "Enregistré",
-    "defaultTag": "Par défaut",
-    "strategyTitle": "Stratégies de l'algorithme",
-    "enabled": "Activer le compactage automatique",
-    "mode": {
-      "title": "Intensité du compactage",
-      "conservative": "Conservateur",
-      "balanced": "Équilibré",
-      "aggressive": "Agressif"
-    },
+    "featuresTitle": "Fonctionnalités",
+    "enabled": "Activer la compression automatique",
     "showPill": "Afficher les économies dans Utilisation des tokens",
-    "taskBoundary": "Compactage au changement de tâche",
-    "modelTool": "Autoriser l'outil de compactage du modèle",
-    "toolPruning": "Élagage intelligent des sorties d'outils",
-    "memoryEnhancement": "Amélioration de mémoire structurée"
+    "rtk": "Élagage RTK des sorties d'outils",
+    "compactTool": "Outil compact_context pour le modèle",
+    "newTaskReview": "Revue des nouveaux messages (compresser si nouvelle tâche)"
   }
 }
