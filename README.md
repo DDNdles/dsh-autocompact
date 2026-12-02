@@ -47,14 +47,24 @@
 
 ## 算法与基准
 
-`epoch-memory-compactor@3.0.0` 采用四层联动策略：
+`epoch-memory-compactor@3.0.0`（`v0.3.0`）采用四层联动策略：
 
 1. **RTK 风格工具输出剪枝（`pruner.ts`）**：按真实 `toolName` / `toolArgs` 分流（`skill` / 常规 `read` / 常规 `glob` 原样保留，仅对 lockfile / 超长单行 / `grep` / `web` / shell 输出做单次无损优先裁剪），只处理最新未读尾部工具结果，杜绝重复二次剪枝与 KV 缓存破坏
-2. **纯主模型新消息审查（`index.ts`）**：新用户消息到来且前置安全历史达到 `minTokensToCompact`（且非孤立 checkpoint）时，由主模型（`purpose: 'classify'`）判定是否切题或完成旧任务需要先行压缩；同任务追问与纠错不压缩，判定切题则全量折叠前置历史并保留新消息
-3. **模型自主 `compact_context` 与大窗口压力压缩（`index.ts`）**：`compact_context({ action: 'compact', reason, focus })` 无需 `seq` 参数即可像手动 `/compact` 一样全量压缩旧历史（自动保护热尾与最小 token 门槛），并在静态常量系统提示词中给出清晰调用指引；针对 >=256k 大窗口叠加 160k 软上限与 KV 缓存摊销判断
+2. **压力门控 + 冷却游标的纯主模型新消息审查（`index.ts` + `memory.ts`）**：在账本中持久化 `reviewedThroughSeq` 游标并按 `32k` 未审增量冷却，仅在窗口进入压力门槛时触发极简严格 JSON 审查（`{"compact":true|false}`，`purpose: 'classify'`，严格 Fail-Fast）；既避免短中对话的过早失真折叠与冗余审查，又能在长对话切题时一次折叠完成
+3. **不可变并行纪元分块摘要 + 自主 `compact_context`（`index.ts`）**：已有 `compaction-checkpoint` 永不再被二次重摘要（消除多轮“传话失真”）；超长历史按 20k 上界切分为互不重叠的安全纪元块并行直出摘要，并将 API 完成上限（`4096`，兼容高思考深度推理模型）与 Prompt 摘要目标预算（`<= 800` tokens）解耦；`compact_context({ action: 'compact', reason, focus })` 随时支持模型自主全量压缩；叠加多轮/单轮长工具链双轨压力经济学（目标 `45%` 窗口，一次摊销 KV 重建成本）
 4. **跨纪元记忆账本（`memory.ts`）**：维护 `Pinned Memory` 与活跃笔记，识别中英文后期显式纠错并以词边界 + 领域约束淘汰过时事实，作为主模型摘要锚点传入
 
-在独立评测实验室（`src/algorithm/lab/eval.mjs`，4 个长对话压力场景）上的实测结果：
+在 4 套公开注意力与长对话记忆基准（`src/algorithm/lab/public-bench.mjs`，共 56 题，`group/free` 推理模型，A=原始 1M 无压缩 vs B=`dsh-autocompact@0.3.0`）上的全量 A/B 实测结果：
+
+| 公开基准（题数 / 上下文） | Raw A 均分 | `v0.2.1` B 均分 | **`v0.3.0` B 均分** | 最终上下文缩减 | 累计净省 Token（含 Aux） | KV 加权成本节省 | 压缩 / 审查 / 摘要 |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `LongMemEval-S`（16 题, 125k–132k） | 81.3% | 50.0% | **81.3%**（打平 Raw） | **-59.9%** | **+38.0%** | **-0.2%**（原 `-143.7%`） | 77 / 16 / 85 |
+| `LoCoMo-10`（12 题, 14k–28k） | 66.7% | 33.3% | **58.3%** | -0.5% | -0.9% | **-0.8%**（原 `-241.0%`） | 0 / 0 / 0 |
+| `OpenAI MRCR`（12 题, 26k–83k） | 99.9% | 14.7% | **85.0%** | -0.3% | -0.5% | **-0.4%**（原 `-40.6%`） | 0 / 0 / 0 |
+| `NVIDIA RULER`（16 题, 33k–135k） | 68.8% | 76.9% | **75.6%**（反超 +6.9%） | -0.2% | -1.1% | **-3.7%**（原 `-44.8%`） | 0 / 19 / 0 |
+| **全量 56 题汇总** | **78.6%** | **46.5%** | **75.5%（+29.0 pts）** | **-31.2%** | **+20.1%** | **-0.8%（原 `-106.9%`）** | **77 / 35 / 85** |
+
+在独立离线评测实验室（`src/algorithm/lab/eval.mjs`，33 项离线 fixture 全绿，4 个长对话压力场景）上的实测结果：
 
 | 评测场景 | 关键记忆召回率 | 净省 Token | KV Cache 加权省流 | 最终窗口缩减 | 安全违规 |
 | --- | :---: | :---: | :---: | :---: | :---: |
@@ -88,13 +98,13 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **Desktop 客户端安装**
 
 ```powershell
-dsh plugin --profile desktop add "file:$env:USERPROFILE\.dsh\plugin-cache\dsh-autocompact-0.2.0.tgz"
+dsh plugin --profile desktop add "file:$env:USERPROFILE\.dsh\plugin-cache\dsh-autocompact-0.3.0.tgz"
 ```
 
 **CLI / Web Profile 安装**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.2.0.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.3.0.tgz
 ```
 
 重启客户端后即可自动生效：

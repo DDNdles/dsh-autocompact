@@ -11,6 +11,7 @@ interface Ledger {
   pinned: Record<string, Fact>;
   superseded: Deprecated[];
   turnNotes: TurnNote[];
+  reviewedThroughSeq?: number;
 }
 
 const SIGNAL = /`[^`]+`|(?:[A-Za-z]:\\|\/|\.{0,2}\/)[\w./\\@:+-]+(?::\d+(?::\d+)?)?|\b(?:E[A-Z0-9_-]{2,}|HTTP[_ -]?\d{3}|[A-Z]{2,}-\d+|[A-Z][A-Z0-9_]{2,})\b|\b\d+(?:\.\d+)?\s*(?:<=|>=|ms|s|MB|GB|px|rem|em|%|tokens?)\b|(?:<=|>=)\s*\d/i;
@@ -153,6 +154,7 @@ function merge(nodes: readonly SurfaceNode[], memory: SessionMemoryState | undef
     pinned: { ...prior.pinned },
     superseded: [...prior.superseded],
     turnNotes: [...prior.turnNotes],
+    reviewedThroughSeq: prior.reviewedThroughSeq,
   };
   for (const node of [...nodes]
     .filter((item) => item.kind !== 'system' && !(item.sourceKind && INJECTED_SOURCE_KINDS.has(item.sourceKind)))

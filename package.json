@@ -1,6 +1,6 @@
 {
   "name": "dsh-autocompact",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Automatic context compaction, memory enhancement, and live token-savings telemetry for DeepSeek Harness",
   "icon": "./icon.svg",

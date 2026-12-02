@@ -202,9 +202,9 @@ describe('epoch-memory-compactor@3.0.0', () => {
     expect(capturedPrompts[0]).toContain('Keep rollback_token and TK-42');
   });
 
-  it('uses primary-model new-message review with lightweight guardrails and fail-fast semantics', async () => {
+  it('uses pressure-gated primary-model new-message review with cooldown, immutable checkpoints, and fail-fast semantics', async () => {
     const algo = createCompactionAlgorithm();
-    const nodes: SurfaceNode[] = [
+    const lowPressureNodes: SurfaceNode[] = [
       makeNode(1, 'system', 'system', 0, 'System'),
       makeNode(2, 'user', 'user', 1, 'Investigate billing migration schema billing_v2 on port 5439. '.repeat(260), {
         sourceKind: 'user',
@@ -212,27 +212,71 @@ describe('epoch-memory-compactor@3.0.0', () => {
       makeNode(3, 'assistant', 'assistant', 1, 'Migration repair verified and tests passed. '.repeat(260)),
       makeNode(4, 'user', 'user', 2, 'Start a completely new task: plan a Kyoto trip.', { sourceKind: 'user' }),
     ];
+    const lowTotal = lowPressureNodes.reduce((s, n) => s + n.tokens, 0);
+    const lowPlan = await algo.onPreStep({
+      snapshot: {
+        sessionId: 's-review-low',
+        turn: 2,
+        step: 1,
+        nodes: lowPressureNodes,
+        systemTokens: lowPressureNodes[0].tokens,
+        toolsTokens: 100,
+        surfaceTokens: lowTotal,
+        totalTokens: lowTotal,
+        contextWindow: 128000,
+        pressureRatio: lowTotal / 128000,
+        compactionCount: 0,
+        turnsSinceLastCompaction: 1,
+      },
+      incomingUserText: 'Start a completely new task: plan a Kyoto trip.',
+      isNewUserTurn: true,
+      config: DEFAULT_ALGORITHM_CONFIG,
+      llm: FAILING_LLM,
+    });
+    expect(lowPlan.compactSpans).toEqual([]);
+    expect(lowPlan.auxUsage.calls).toBe(0);
+    expect(lowPlan.diagnostics.metrics?.taskBoundaryReviewed).toBe(false);
+
+    // Near-pressure conversation with >= 32k unreviewed tokens triggers review and preserves existing checkpoint
+    const nodes: SurfaceNode[] = [
+      makeNode(1, 'system', 'system', 0, 'System'),
+      makeNode(2, 'user', 'compaction-checkpoint', 1, 'Immutable earlier epoch checkpoint.', {
+        sourceKind: 'compact-checkpoint',
+        tokens: 800,
+      }),
+      makeNode(3, 'user', 'user', 2, 'Investigate billing migration schema billing_v2 on port 5439. '.repeat(200), {
+        sourceKind: 'user',
+        tokens: 18000,
+      }),
+      makeNode(4, 'assistant', 'assistant', 2, 'Migration repair verified and tests passed. '.repeat(200), {
+        tokens: 18000,
+      }),
+      makeNode(5, 'user', 'user', 3, 'Start a completely new task: plan a Kyoto trip.', {
+        sourceKind: 'user',
+        tokens: 50,
+      }),
+    ];
     const totalTokens = nodes.reduce((s, n) => s + n.tokens, 0);
     const snapshot: ConversationSnapshot = {
       sessionId: 's-review',
-      turn: 2,
+      turn: 3,
       step: 1,
       nodes,
       systemTokens: nodes[0].tokens,
       toolsTokens: 100,
       surfaceTokens: totalTokens,
       totalTokens,
-      contextWindow: 128000,
-      pressureRatio: totalTokens / 128000,
-      compactionCount: 0,
-      turnsSinceLastCompaction: 1,
+      contextWindow: 50000,
+      pressureRatio: totalTokens / 50000,
+      compactionCount: 1,
+      turnsSinceLastCompaction: 2,
     };
 
     const continueLlm: LlmClient = {
       async complete(req) {
         expect(req.purpose).toBe('classify');
         return {
-          text: JSON.stringify({ compact: false, reason: 'Follow-up on same task' }),
+          text: JSON.stringify({ compact: false }),
           usage: { inputTokens: 80, outputTokens: 16, cachedTokens: 0 },
         };
       },
@@ -249,11 +293,27 @@ describe('epoch-memory-compactor@3.0.0', () => {
     expect(continuePlan.diagnostics.metrics?.taskBoundaryReviewed).toBe(true);
     expect(continuePlan.diagnostics.metrics?.taskBoundary).toBe(false);
 
+    // Cooldown skips re-reviewing immediately on the next turn when little new history arrived
+    const cooldownPlan = await algo.onPreStep({
+      snapshot: {
+        ...snapshot,
+        turn: 4,
+        nodes: [...nodes, makeNode(6, 'user', 'user', 4, 'Quick follow-up', { sourceKind: 'user' })],
+      },
+      incomingUserText: 'Quick follow-up',
+      isNewUserTurn: true,
+      memory: continuePlan.memoryState,
+      config: DEFAULT_ALGORITHM_CONFIG,
+      llm: FAILING_LLM,
+    });
+    expect(cooldownPlan.auxUsage.calls).toBe(0);
+    expect(cooldownPlan.diagnostics.metrics?.taskBoundaryReviewed).toBe(false);
+
     const switchLlm: LlmClient = {
       async complete(req) {
         if (req.purpose === 'classify') {
           return {
-            text: '```json\n{"compact": true, "reason": "Unrelated new task"}\n```',
+            text: '```json\n{"compact": true}\n```',
             usage: { inputTokens: 90, outputTokens: 20, cachedTokens: 0 },
           };
         }
@@ -268,10 +328,11 @@ describe('epoch-memory-compactor@3.0.0', () => {
       llm: switchLlm,
     });
     expect(switchPlan.diagnostics.trigger).toBe('task-boundary');
-    expect(switchPlan.compactSpans.length).toBe(1);
-    expect(switchPlan.compactSpans[0].startSeq).toBe(2);
-    expect(switchPlan.compactSpans[0].endSeq).toBe(3);
-    expect(switchPlan.auxUsage.calls).toBe(2);
+    expect(switchPlan.compactSpans.length).toBeGreaterThanOrEqual(1);
+    // Must compact seq 3..4 in bounded epoch chunks while leaving immutable checkpoint seq 2 and incoming seq 5 untouched
+    expect(switchPlan.compactSpans[0].startSeq).toBe(3);
+    expect(switchPlan.compactSpans[switchPlan.compactSpans.length - 1].endSeq).toBe(4);
+    expect(switchPlan.auxUsage.calls).toBe(1 + switchPlan.compactSpans.length);
 
     // Fail-fast on malformed reviewer output (no regex fallback)
     const badJsonLlm: LlmClient = {
@@ -291,31 +352,6 @@ describe('epoch-memory-compactor@3.0.0', () => {
         llm: badJsonLlm,
       }),
     ).rejects.toThrow(/invalid JSON/i);
-
-    // Guardrail skips reviewer LLM when prior history is only a solitary checkpoint
-    const checkpointOnlyNodes: SurfaceNode[] = [
-      makeNode(1, 'system', 'system', 0, 'System'),
-      makeNode(2, 'user', 'compaction-checkpoint', 1, 'Previous checkpoint summary. '.repeat(350), {
-        sourceKind: 'compact-checkpoint',
-      }),
-      makeNode(3, 'user', 'user', 2, 'New unrelated task', { sourceKind: 'user' }),
-    ];
-    const cpTotal = checkpointOnlyNodes.reduce((s, n) => s + n.tokens, 0);
-    const cpPlan = await algo.onPreStep({
-      snapshot: {
-        ...snapshot,
-        nodes: checkpointOnlyNodes,
-        surfaceTokens: cpTotal,
-        totalTokens: cpTotal,
-      },
-      incomingUserText: 'New unrelated task',
-      isNewUserTurn: true,
-      config: DEFAULT_ALGORITHM_CONFIG,
-      llm: FAILING_LLM,
-    });
-    expect(cpPlan.compactSpans).toEqual([]);
-    expect(cpPlan.auxUsage.calls).toBe(0);
-    expect(cpPlan.diagnostics.metrics?.taskBoundaryReviewed).toBe(false);
   });
 
   it('fails fast without rule-based fallback when main LLM fails during manual compaction', async () => {

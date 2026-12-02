@@ -1618,7 +1618,7 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
     ...extra,
   });
 
-  const fixtureSnapshot = (sessionId, nodes, turn = 2) => {
+  const fixtureSnapshot = (sessionId, nodes, turn = 2, contextWindow = 100000) => {
     const surfaceTokens = nodes.reduce((sum, node) => sum + node.tokens, 0);
     return {
       sessionId,
@@ -1629,15 +1629,15 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
       toolsTokens: 0,
       surfaceTokens,
       totalTokens: surfaceTokens,
-      contextWindow: 100000,
-      pressureRatio: surfaceTokens / 100000,
+      contextWindow,
+      pressureRatio: surfaceTokens / contextWindow,
       compactionCount: 0,
       turnsSinceLastCompaction: 1,
     };
   };
   let summaryCalls = 0;
   let reviewCalls = 0;
-  let reviewText = JSON.stringify({ compact: false, reason: 'The message continues the prior task.' });
+  let reviewText = JSON.stringify({ compact: false });
   const reviewRequests = [];
   const summaryRequests = [];
   const summaryLlm = {
@@ -1665,11 +1665,11 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
   };
   const completedTaskNodes = [
     safeNode(1, 'system', 'system', 'You are a fixture assistant.', 100),
-    safeNode(2, 'user', 'user', 'Investigate the billing migration and preserve port 5439.', 9000),
-    safeNode(3, 'assistant', 'assistant', 'The migration is fixed and its tests passed.', 9000),
+    safeNode(2, 'user', 'user', 'Investigate the billing migration and preserve port 5439.', 17000),
+    safeNode(3, 'assistant', 'assistant', 'The migration is fixed and its tests passed.', 17000),
   ];
   const followupPlan = await algorithm.onPreStep({
-    snapshot: fixtureSnapshot('fixture-review-followup', completedTaskNodes),
+    snapshot: fixtureSnapshot('fixture-review-followup', completedTaskNodes, 2, 26000),
     incomingUserText: 'What was the exact port again?',
     isNewUserTurn: true,
     memory: reviewMemory,
@@ -1680,7 +1680,8 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
     'llm-review-false-retains-followup-and-usage',
     followupPlan.diagnostics.metrics?.taskBoundaryReviewed === true &&
       followupPlan.diagnostics.metrics?.taskBoundary === false &&
-      followupPlan.diagnostics.metrics?.taskBoundaryReason === 'The message continues the prior task.' &&
+      followupPlan.diagnostics.metrics?.taskBoundaryReason ===
+        'The primary model identified a continuation or history-sensitive request.' &&
       followupPlan.compactSpans.length === 0 &&
       followupPlan.auxUsage.calls === 1 &&
       followupPlan.auxUsage.inputTokens === 21 &&
@@ -1688,19 +1689,37 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
       followupPlan.auxUsage.cachedTokens === 7 &&
       reviewCalls === 1,
   );
+  const callsAfterFollowup = reviewCalls;
+  const cooledDownPlan = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-cooldown', completedTaskNodes, 2, 26000),
+    incomingUserText: 'What was the exact port again?',
+    isNewUserTurn: true,
+    memory: followupPlan.memoryState,
+    config,
+    llm: summaryLlm,
+  });
+  check(
+    'task-boundary-review-waits-for-new-history',
+    cooledDownPlan.diagnostics.metrics?.taskBoundaryReviewed === false &&
+      cooledDownPlan.diagnostics.metrics?.taskBoundaryReviewTokens < 32000 &&
+      reviewCalls === callsAfterFollowup,
+  );
   check(
     'review-request-uses-classify-contract-and-prior-context',
     reviewRequests[0]?.purpose === 'classify' &&
-      reviewRequests[0]?.maxTokens === 128 &&
+      reviewRequests[0]?.maxTokens === 512 &&
       reviewRequests[0]?.temperature === 0 &&
       reviewRequests[0]?.reuseConversationPrefix === true &&
+      reviewRequests[0]?.messages[0]?.content.includes('requests to retrieve, quote, reproduce') &&
+      reviewRequests[0]?.messages[0]?.content.includes('Preserve raw history whenever exact wording') &&
+      reviewRequests[0]?.messages[0]?.content.includes('Return only {"compact":true} or {"compact":false}') &&
       reviewRequests[0]?.messages[1]?.content.includes('AUTHORITATIVE_ANCHOR=fixture-anchor') &&
       reviewRequests[0]?.messages[1]?.content.includes('Investigate the billing migration') &&
       reviewRequests[0]?.messages[1]?.content.includes('tests passed') &&
       reviewRequests[0]?.messages[1]?.content.includes('What was the exact port again?'),
   );
 
-  reviewText = '```json\n{"compact":true,"reason":"A different task follows the completed migration work."}\n```';
+  reviewText = '```json\n{"compact":true}\n```';
   const incomingText = 'Start a separate task to design mobile onboarding animations.';
   const incomingSeq = 7;
   const newTaskNodes = [
@@ -1712,8 +1731,24 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
     safeNode(6, 'assistant', 'assistant', 'The integration issue is resolved and the migration is complete.', 9000),
     safeNode(incomingSeq, 'user', 'user', incomingText, 80, { turn: 2 }),
   ];
+  const mediumBoundaryPlan = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-medium-task-boundary', newTaskNodes),
+    incomingUserText: incomingText,
+    isNewUserTurn: true,
+    memory: reviewMemory,
+    config,
+    llm: summaryLlm,
+  });
+  check(
+    'task-boundary-compaction-waits-for-context-pressure',
+    mediumBoundaryPlan.diagnostics.metrics?.taskBoundaryReviewed === false &&
+      mediumBoundaryPlan.diagnostics.metrics?.taskBoundary === false &&
+      mediumBoundaryPlan.compactSpans.length === 0 &&
+      mediumBoundaryPlan.auxUsage.calls === 0,
+  );
+
   const trueReviewPlan = await algorithm.onPreStep({
-    snapshot: fixtureSnapshot('fixture-review-new-task', newTaskNodes),
+    snapshot: fixtureSnapshot('fixture-review-new-task', newTaskNodes, 2, 46000),
     incomingUserText: incomingText,
     isNewUserTurn: true,
     memory: reviewMemory,
@@ -1738,7 +1773,7 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
     async complete() {
       skippedReviewCalls += 1;
       return {
-        text: '{"compact":false,"reason":"unused"}',
+        text: '{"compact":false}',
         usage: { inputTokens: 1, outputTokens: 1 },
       };
     },
@@ -1779,7 +1814,7 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
   check(
     'review-guardrail-skips-solitary-checkpoint-without-model-call',
     checkpointPlan.diagnostics.metrics?.taskBoundaryReviewed === false &&
-      checkpointPlan.diagnostics.metrics?.taskBoundaryReason.includes('only a compaction checkpoint') &&
+      checkpointPlan.diagnostics.metrics?.taskBoundaryReason.includes('No eligible safe history') &&
       skippedReviewCalls === 0,
   );
 
@@ -1837,7 +1872,7 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
   );
 
   const reviewFailureInput = {
-    snapshot: fixtureSnapshot('fixture-review-failure', completedTaskNodes),
+    snapshot: fixtureSnapshot('fixture-review-failure', completedTaskNodes, 2, 26000),
     incomingUserText: 'A new task.',
     isNewUserTurn: true,
     config,
@@ -1883,7 +1918,7 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
       llm: {
         async complete() {
           return {
-            text: '{"compact":"true","reason":"invalid"}',
+            text: '{"compact":"true"}',
             usage: { inputTokens: 1, outputTokens: 1 },
           };
         },
@@ -2037,7 +2072,7 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
     !shortToolResult.ok &&
       shortToolResult.message.includes('at least') &&
       !checkpointToolResult.ok &&
-      checkpointToolResult.message.includes('only a compaction checkpoint') &&
+      checkpointToolResult.message.includes('no eligible safe history') &&
       compactGuardCalls === 0,
   );
 
@@ -2072,12 +2107,27 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
       safeCutBefore: false,
     });
   }
+  const immutableCheckpointSeq = 10000;
+  overlapNodes.splice(
+    12,
+    0,
+    safeNode(
+      immutableCheckpointSeq,
+      'assistant',
+      'compaction-checkpoint',
+      'An earlier immutable checkpoint.',
+      4000,
+    ),
+  );
+  for (const node of overlapNodes) node.turn = 16;
+  overlapNodes.at(-2).turn = 64;
+  overlapNodes.at(-1).turn = 64;
   const overlapTotalTokens = overlapNodes.reduce((sum, node) => sum + node.tokens, 450);
   const overlapPlan = await algorithm.onPreStep({
     snapshot: {
       sessionId: 'fixture-pressure-projected-tokens',
-      turn: 1,
-      step: 160,
+      turn: 64,
+      step: 1,
       nodes: overlapNodes,
       systemTokens: 100,
       toolsTokens: 450,
@@ -2086,7 +2136,7 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
       contextWindow: 100000,
       pressureRatio: overlapTotalTokens / 100000,
       compactionCount: 0,
-      turnsSinceLastCompaction: 0,
+      turnsSinceLastCompaction: 64,
     },
     incomingUserText: '',
     isNewUserTurn: false,
@@ -2117,6 +2167,10 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
       overlapPlan.pruneToolResults.length === 1 &&
       overlapPlan.compactSpans.every((action) => action.summaryText.includes('language="zh"')) &&
       !compactedSeqs.has(overlapPlan.pruneToolResults[0].seq) &&
+      !compactedSeqs.has(immutableCheckpointSeq) &&
+      overlapPlan.diagnostics.trigger === 'pressure' &&
+      overlapPlan.diagnostics.metrics.expectedFutureSteps === 64 &&
+      overlapPlan.diagnostics.metrics.pressureEconomicsWorthwhile === true &&
       overlapPlan.diagnostics.metrics.projectedTokens ===
         Math.max(0, overlapTotalTokens - spanSavings - pruneSavings),
   );
@@ -2212,7 +2266,7 @@ async function runLiveUpgradeChecks(algorithm, config) {
       role: 'user',
       kind: 'user',
       turn: 1,
-      tokens: 12000,
+      tokens: 20000,
       text: 'Investigate the billing migration in schema billing_v2. The database port is 5439, and audit_trail must never be dropped.',
       safeCutBefore: true,
       safeCutAfter: true,
@@ -2222,7 +2276,7 @@ async function runLiveUpgradeChecks(algorithm, config) {
       role: 'assistant',
       kind: 'assistant',
       turn: 1,
-      tokens: 12000,
+      tokens: 20000,
       text: 'The billing migration repair is complete. Regression tests passed, and audit_trail remains untouched.',
       safeCutBefore: true,
       safeCutAfter: true,
@@ -2233,7 +2287,7 @@ async function runLiveUpgradeChecks(algorithm, config) {
     2,
     1,
     reviewNodes,
-    100000,
+    30000,
     0,
     1,
     0,
