@@ -5,3 +5,5 @@ dist/
 Thumbs.db
 src/algorithm/lab/.cache/
 src/algorithm/lab/runs/
+research/.cache/
+research/results/*.raw.json
