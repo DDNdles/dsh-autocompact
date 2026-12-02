@@ -9,7 +9,8 @@
   <a href="package.json"><img alt="Node >=24" src="https://img.shields.io/badge/node-%E2%89%A524-3A7BE0?style=flat-square&labelColor=24292F&logo=node.js&logoColor=white" /></a>
   <a href="package.json"><img alt="DSH 0.2.x" src="https://img.shields.io/badge/dsh-0.2.x-3A7BE0?style=flat-square&labelColor=24292F" /></a>
   <a href="src/algorithm/index.ts"><img alt="TypeScript 5.9" src="https://img.shields.io/badge/typescript-5.9-3A7BE0?style=flat-square&labelColor=24292F&logo=typescript&logoColor=white" /></a>
-  <a href="src/algorithm/index.ts"><img alt="Net Saved 82.4%" src="https://img.shields.io/badge/net_saved-82.4%25-16A34A?style=flat-square&labelColor=24292F" /></a>
+  <a href="#算法与基准"><img alt="LongMemEval 81.3% Tie" src="https://img.shields.io/badge/LongMemEval--S-81.3%25_(Tie_Raw)-16A34A?style=flat-square&labelColor=24292F" /></a>
+  <a href="#算法与基准"><img alt="128k Surface -59.9%" src="https://img.shields.io/badge/128k_context--59.9%25-16A34A?style=flat-square&labelColor=24292F" /></a>
 </p>
 <p>
   <img alt="DeepSeek Harness" src=".github/assets/logo-dsh.png" width="22" height="22" align="absmiddle" />
@@ -24,13 +25,13 @@
 </p>
 </div>
 
-面向 **DeepSeek Harness (DSH)** 的**自动上下文压缩、跨纪元记忆增强与实时省流计量插件**。内置 **`epoch-memory-compactor@3.0.0`** 算法：基于 RTK 风格单次缓存稳定剪枝治理工具输出、使用主模型完成新消息任务切换审查与结构化摘要压缩、提供对标手动 `/compact` 的模型自主全量压缩工具 `compact_context`，并将每轮净节省的 Token 数量实时呈现于原生「Token 用量」详情中。
+面向 **DeepSeek Harness (DSH)** 的**高保真自动上下文压缩、跨纪元记忆增强与实时省流计量插件**。内置 **`epoch-memory-compactor@3.0.0`** 算法：在保护 KV Cache 命中率与长记忆召回的前提下，融合 **RTK 风格单次工具输出剪枝**、**压力门控 + 游标冷却的主模型新消息审查**、**不可变 20k 并行纪元分块摘要**与**模型自主 `compact_context` 全量压缩工具**，并将每轮净节省的 Token 实时融入原生「Token 用量」详情中。
 
 <p align="center">
   <img alt="自动上下文压缩界面预览" src="docs/preview.zh.svg" width="100%" />
 </p>
 
-> **设计原则**：核心压缩算法（`src/algorithm/`）与 DSH 宿主框架彻底解耦，保持恒定系统提示前缀与单次工具剪枝（保护 KV Cache 命中率）；摘要与新消息审查严格由主模型完成（零规则兜底、Fail-Fast）；完整遵守 DSH `0.2.2-rc.x` 的 `compaction/prune` 与 `compaction/summary` 声明协议，保证 `tool_call / tool_result` 成对完整与 token 严格净缩减。
+> **设计原则**：核心压缩算法（`src/algorithm/`）与 DSH 宿主框架彻底解耦，保持恒定系统提示前缀、单次工具剪枝与不可变历史 Checkpoint（保护 KV Cache 且杜绝多轮“传话失真”）；新消息审查与摘要严格由主模型完成（零规则兜底、Fail-Fast，且为思考链推理模型预留独立 `maxTokens` 余量）；完整遵守 DSH `0.2.2-rc.x` 的 `compaction/prune` 与 `compaction/summary` 声明协议，保证 `tool_call / tool_result` 成对完整与 token 严格净缩减。
 
 <img alt="01" src=".github/assets/route-01.svg" width="100%" />
 
@@ -39,7 +40,7 @@
 | 层级 | 核心组件 | 职责说明 |
 | --- | --- | --- |
 | **宿主适配** | `src/host/index.ts` + `adapter.ts` | 通过 `cordis.patch.yml` 替换内置 `compaction-basic` / `tool-result-pruner` / `command-compact`，注册官方 `ctx.compaction` 引擎、`/compact` 命令与 `compact_context` 工具 |
-| **核心算法** | `src/algorithm/`（`epoch-memory-compactor@3.0.0`） | 零依赖纯 TypeScript 实现：RTK 风格按工具分流剪枝、纯主模型新消息审查、主模型结构化摘要、模型自主 `compact_context` 全量压缩、大窗口长单轮压力压缩与跨纪元记忆账本 |
+| **核心算法** | `src/algorithm/`（`epoch-memory-compactor@3.0.0`） | 零依赖纯 TypeScript 实现：RTK 风格单次剪枝、压力门控 + 游标冷却主模型审查、不可变并行纪元分块摘要、自主 `compact_context` 全量压缩、多轮/单轮双轨压力经济学与跨纪元记忆账本 |
 | **省流计量** | `src/host/savings.ts` + `rpc.ts` | 实时计算单次直接裁剪、多轮复利输入节省、辅助模型消耗与净省 Token，持久化至 `~/.dsh/dsh-autocompact/`，并保留 `dshAutocompact/getGlobalStats` 全会话汇总接口 |
 | **原生界面** | 原生 Token 用量集成 + 原生设置页 | 零侵入融入原生「Token 用量」详情与原生设置页，不增加多余胶囊或侧边栏，完整继承 DSH 明/暗主题与 8 门界面语言 |
 
@@ -120,7 +121,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.3.0.tgz
 | **原生 Token 用量集成** | 底部「Token 用量」浮层 | 不增加额外顶部胶囊或右侧栏，直接在原生「Token 用量」详情中展示当前会话自动压缩已省 Token、直减/复利分解与压缩/剪枝次数 |
 | **全会话省流统计接口** | `dshAutocompact/getGlobalStats` | 后端持续持久化所有会话累计省流数据（`~/.dsh/dsh-autocompact/stats.json`），供 RPC 接口查询，前端界面保持极简不展示 |
 | **原生设置页** | 设置 → 自动压缩 | 仿原生卡片布局与策略选择器，快速切换保守/均衡/激进模式及 4 项算法开关 |
-| **模型自控工具** | Agent 工具列表 | 向模型暴露 `compact_context`，支持在阶段节点主动折叠安全区间或钉选核心记忆事实 |
+| **模型自控工具** | Agent 工具列表 | 向模型暴露 `compact_context`，支持在阶段节点主动全量压缩旧历史（保护热尾）或钉选核心记忆事实 |
 
 <img alt="05" src=".github/assets/route-05.svg" width="100%" />
 
@@ -129,7 +130,7 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.3.0.tgz
 ```text
 dsh-autocompact/
 ├── src/
-│   ├── algorithm/                # 独立零依赖压缩算法：contracts / pruner / memory / index / lab 评测
+│   ├── algorithm/                # 独立零依赖压缩算法：contracts / pruner / memory / index / lab (eval + public-bench)
 │   ├── host/                     # Cordis 宿主入口、DSH 压缩协议适配、省流计量、设置存储与 Typert RPC
 │   └── client/                   # 前端组件：原生 Token 用量省流桥接、原生设置页与 8 语国际化
 ├── locale/                       # 8 门 DSH 界面语言包（zh / en / ja / de / es / fr / pt / ru）
@@ -144,6 +145,6 @@ dsh-autocompact/
 | 名称 | 类型 | 作用 |
 | --- | --- | --- |
 | `/compact [<重点说明>]` | 斜杠命令 | 替换原生 `/compact`，立即触发手动压缩，可选指定重点保留的主题或约束 |
-| `compact_context` | 模型工具 | `action: "compact"` 折叠安全区间，`action: "pin"` 钉选长期记忆事实 |
+| `compact_context` | 模型工具 | `action: "compact"` 传入 `reason`/`focus` 全量压缩旧历史（自动保护热尾），`action: "pin"` 钉选长期记忆事实 |
 
 </details>

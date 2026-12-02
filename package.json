@@ -2,7 +2,7 @@
   "name": "dsh-autocompact",
   "version": "0.3.0",
   "private": true,
-  "description": "Automatic context compaction, memory enhancement, and live token-savings telemetry for DeepSeek Harness",
+  "description": "High-fidelity automatic context compaction (immutable epoch chunks, cache-stable pruning, pressure-gated review), cross-epoch memory ledger, and live token-savings telemetry for DeepSeek Harness",
   "icon": "./icon.svg",
   "type": "module",
   "main": "./dist/host/index.js",
