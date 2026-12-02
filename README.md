@@ -24,13 +24,13 @@
 </p>
 </div>
 
-面向 **DeepSeek Harness (DSH)** 的**自动上下文压缩、跨纪元记忆增强与实时省流计量插件**。内置确定性算法 **`epoch-memory-compactor@2.0.0`**，零额外模型消耗即可即时剪枝冗长工具输出、按任务切换与上下文压力安全折叠历史、维护支持纠错覆盖的结构化记忆账本，并将每轮净节省的 Token 数量实时呈现于对话界面。
+面向 **DeepSeek Harness (DSH)** 的**自动上下文压缩、跨纪元记忆增强与实时省流计量插件**。内置 **`epoch-memory-compactor@3.0.0`** 算法：基于 RTK 风格单次缓存稳定剪枝治理工具输出、使用主模型完成新消息任务切换审查与结构化摘要压缩、提供对标手动 `/compact` 的模型自主全量压缩工具 `compact_context`，并将每轮净节省的 Token 数量实时呈现于原生「Token 用量」详情中。
 
 <p align="center">
   <img alt="自动上下文压缩界面预览" src="docs/preview.zh.svg" width="100%" />
 </p>
 
-> **设计原则**：核心压缩算法（`src/algorithm/`）与 DSH 宿主框架彻底解耦，保持零额外 LLM 摘要消耗与恒定系统提示前缀（保护 KV Cache 命中率）；严格遵守 DSH `0.2.2-rc.x` 的 `compaction/prune` 与 `compaction/summary` 声明协议，保证 `tool_call / tool_result` 成对完整与 token 严格净缩减。
+> **设计原则**：核心压缩算法（`src/algorithm/`）与 DSH 宿主框架彻底解耦，保持恒定系统提示前缀与单次工具剪枝（保护 KV Cache 命中率）；摘要与新消息审查严格由主模型完成（零规则兜底、Fail-Fast）；完整遵守 DSH `0.2.2-rc.x` 的 `compaction/prune` 与 `compaction/summary` 声明协议，保证 `tool_call / tool_result` 成对完整与 token 严格净缩减。
 
 <img alt="01" src=".github/assets/route-01.svg" width="100%" />
 
@@ -39,19 +39,20 @@
 | 层级 | 核心组件 | 职责说明 |
 | --- | --- | --- |
 | **宿主适配** | `src/host/index.ts` + `adapter.ts` | 通过 `cordis.patch.yml` 替换内置 `compaction-basic` / `tool-result-pruner` / `command-compact`，注册官方 `ctx.compaction` 引擎、`/compact` 命令与 `compact_context` 工具 |
-| **核心算法** | `src/algorithm/`（`epoch-memory-compactor@2.0.0`） | 零依赖纯 TypeScript 实现：即时工具出力去噪、任务边界检测、上下文压力调度、跨纪元记忆账本与纠错覆盖 |
-| **省流计量** | `src/host/savings.ts` + `rpc.ts` | 实时计算单次直接裁剪、多轮复利输入节省、辅助消耗与净省 Token，持久化至 `~/.dsh/dsh-autocompact/stats.json`，并保留 `dshAutocompact/getGlobalStats` 全会话汇总接口 |
+| **核心算法** | `src/algorithm/`（`epoch-memory-compactor@3.0.0`） | 零依赖纯 TypeScript 实现：RTK 风格按工具分流剪枝、纯主模型新消息审查、主模型结构化摘要、模型自主 `compact_context` 全量压缩、大窗口长单轮压力压缩与跨纪元记忆账本 |
+| **省流计量** | `src/host/savings.ts` + `rpc.ts` | 实时计算单次直接裁剪、多轮复利输入节省、辅助模型消耗与净省 Token，持久化至 `~/.dsh/dsh-autocompact/`，并保留 `dshAutocompact/getGlobalStats` 全会话汇总接口 |
 | **原生界面** | 原生 Token 用量集成 + 原生设置页 | 零侵入融入原生「Token 用量」详情与原生设置页，不增加多余胶囊或侧边栏，完整继承 DSH 明/暗主题与 8 门界面语言 |
 
 <img alt="02" src=".github/assets/route-02.svg" width="100%" />
 
 ## 算法与基准
 
-`epoch-memory-compactor@2.0.0` 采用三层联动策略：
+`epoch-memory-compactor@3.0.0` 采用四层联动策略：
 
-1. **工具输出即时剪枝（`pruner.ts`）**：对新到达的大体积工具输出按行打分，保留首尾行、错误/结论、路径与标识符，剔除重复和 `info/debug/heartbeat` 噪声，在后续轮次叠加前即大幅减负
-2. **多信号安全区间压缩（`index.ts`）**：结合显式任务切换、上轮完成态 + 低词法重叠（Dice < 0.12）、上下文压力阈值与模型主动 `compact_context` 调用，仅在 `safeCutBefore/After` 边界执行且保证净缩减
-3. **跨纪元记忆账本（`memory.ts`）**：维护 `Pinned Memory` 与活跃笔记，识别后期显式纠错（如 `change retries from 3 to 7`）并以词边界 + 领域约束淘汰过时事实，按预算优先渲染最新关键记忆
+1. **RTK 风格工具输出剪枝（`pruner.ts`）**：按真实 `toolName` / `toolArgs` 分流（`skill` / 常规 `read` / 常规 `glob` 原样保留，仅对 lockfile / 超长单行 / `grep` / `web` / shell 输出做单次无损优先裁剪），只处理最新未读尾部工具结果，杜绝重复二次剪枝与 KV 缓存破坏
+2. **纯主模型新消息审查（`index.ts`）**：新用户消息到来且前置安全历史达到 `minTokensToCompact`（且非孤立 checkpoint）时，由主模型（`purpose: 'classify'`）判定是否切题或完成旧任务需要先行压缩；同任务追问与纠错不压缩，判定切题则全量折叠前置历史并保留新消息
+3. **模型自主 `compact_context` 与大窗口压力压缩（`index.ts`）**：`compact_context({ action: 'compact', reason, focus })` 无需 `seq` 参数即可像手动 `/compact` 一样全量压缩旧历史（自动保护热尾与最小 token 门槛），并在静态常量系统提示词中给出清晰调用指引；针对 >=256k 大窗口叠加 160k 软上限与 KV 缓存摊销判断
+4. **跨纪元记忆账本（`memory.ts`）**：维护 `Pinned Memory` 与活跃笔记，识别中英文后期显式纠错并以词边界 + 领域约束淘汰过时事实，作为主模型摘要锚点传入
 
 在独立评测实验室（`src/algorithm/lab/eval.mjs`，4 个长对话压力场景）上的实测结果：
 

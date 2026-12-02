@@ -388,7 +388,7 @@ function hasActiveCompactionLock(session: any): boolean {
 
 function frameCheckpointSummary(summaryText: string): any[] {
   const trimmed = summaryText.trim();
-  const hasTags = trimmed.includes('<compacted-summary>');
+  const hasTags = /<compacted-summary(?:\s|>)/i.test(trimmed);
   if (hasTags) {
     return [{ type: 'text', text: `${CHECKPOINT_PREAMBLE}\n\n${trimmed}` }];
   }

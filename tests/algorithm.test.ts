@@ -104,7 +104,7 @@ describe('epoch-memory-compactor@3.0.0', () => {
     expect(summary).toContain('9443');
   });
 
-  it('exposes compact_context tool supporting pin and main-LLM safe span compaction', async () => {
+  it('exposes compact_context tool supporting pin, full compaction with focus, hot-tail protection, and lightweight guardrails', async () => {
     const algo = createCompactionAlgorithm();
     expect(algo.name).toBe('epoch-memory-compactor');
     expect(algo.version).toBe('3.0.0');
@@ -112,22 +112,65 @@ describe('epoch-memory-compactor@3.0.0', () => {
     const tools = algo.getTools(DEFAULT_ALGORITHM_CONFIG);
     expect(tools.length).toBe(1);
     expect(tools[0].name).toBe('compact_context');
+    const propKeys = Object.keys((tools[0].parameters as { properties: Record<string, unknown> }).properties);
+    expect(propKeys).not.toContain('startSeq');
+    expect(propKeys).not.toContain('endSeq');
+    expect(propKeys).toContain('reason');
+    expect(propKeys).toContain('focus');
 
+    const shortNodes: SurfaceNode[] = [
+      makeNode(1, 'system', 'system', 0, 'System'),
+      makeNode(2, 'user', 'user', 1, 'Short chat message'),
+      makeNode(3, 'assistant', 'assistant', 1, 'Calling compact_context', {
+        toolCalls: [{ callId: 'c-1', name: 'compact_context', arguments: '{}' }],
+        safeCutAfter: false,
+      }),
+    ];
+    const shortTotal = shortNodes.reduce((s, n) => s + n.tokens, 0);
+    const shortRes = await tools[0].execute(
+      { action: 'compact', reason: 'too early' },
+      {
+        snapshot: {
+          sessionId: 's-short',
+          turn: 1,
+          step: 1,
+          nodes: shortNodes,
+          systemTokens: shortNodes[0].tokens,
+          toolsTokens: 100,
+          surfaceTokens: shortTotal,
+          totalTokens: shortTotal,
+          contextWindow: 32000,
+          pressureRatio: shortTotal / 32000,
+          compactionCount: 0,
+          turnsSinceLastCompaction: 1,
+        },
+        config: DEFAULT_ALGORITHM_CONFIG,
+        llm: FAILING_LLM,
+      },
+    );
+    expect(shortRes.ok).toBe(false);
+
+    const nodes: SurfaceNode[] = [
+      makeNode(1, 'system', 'system', 0, 'System'),
+      makeNode(2, 'user', 'user', 1, 'Task A detailed specification and logs. '.repeat(260)),
+      makeNode(3, 'assistant', 'assistant', 1, 'Completed Task A with token `TK-42`. '.repeat(260)),
+      makeNode(4, 'assistant', 'assistant', 2, 'Calling compact_context now.', {
+        toolCalls: [{ callId: 'c-2', name: 'compact_context', arguments: '{}' }],
+        safeCutAfter: false,
+      }),
+    ];
+    const totalTokens = nodes.reduce((s, n) => s + n.tokens, 0);
     const snapshot: ConversationSnapshot = {
       sessionId: 's-tool',
-      turn: 3,
+      turn: 2,
       step: 1,
-      nodes: [
-        makeNode(1, 'system', 'system', 0, 'System'),
-        makeNode(2, 'user', 'user', 1, 'Task A detailed specification. '.repeat(60)),
-        makeNode(3, 'assistant', 'assistant', 1, 'Completed Task A with token `TK-42`. '.repeat(60)),
-      ],
-      systemTokens: 10,
+      nodes,
+      systemTokens: nodes[0].tokens,
       toolsTokens: 100,
-      surfaceTokens: 1000,
-      totalTokens: 1100,
-      contextWindow: 32000,
-      pressureRatio: 0.034,
+      surfaceTokens: totalTokens,
+      totalTokens,
+      contextWindow: 128000,
+      pressureRatio: totalTokens / 128000,
       compactionCount: 0,
       turnsSinceLastCompaction: 2,
     };
@@ -139,14 +182,140 @@ describe('epoch-memory-compactor@3.0.0', () => {
     expect(pinRes.ok).toBe(true);
     expect(pinRes.plan?.memoryState?.promptSection).toContain('RB-9941-KILO');
 
+    const capturedPrompts: string[] = [];
+    const focusLlm: LlmClient = {
+      async complete(req) {
+        capturedPrompts.push(req.messages.map((m) => m.content).join('\n'));
+        return MOCK_SUMMARY_LLM.complete(req);
+      },
+    };
     const compactRes = await tools[0].execute(
-      { action: 'compact', startSeq: 2, endSeq: 3 },
-      { snapshot, memory: pinRes.plan?.memoryState, config: DEFAULT_ALGORITHM_CONFIG, llm: MOCK_SUMMARY_LLM },
+      { action: 'compact', reason: 'Subtask A finished', focus: 'Keep rollback_token and TK-42' },
+      { snapshot, memory: pinRes.plan?.memoryState, config: DEFAULT_ALGORITHM_CONFIG, llm: focusLlm },
     );
     expect(compactRes.ok).toBe(true);
     expect(compactRes.plan?.compactSpans.length).toBe(1);
+    expect(compactRes.plan?.compactSpans[0].startSeq).toBe(2);
+    expect(compactRes.plan?.compactSpans[0].endSeq).toBe(3);
     expect(compactRes.plan?.compactSpans[0].summaryText).toContain('RB-9941-KILO');
     expect(compactRes.plan?.auxUsage.calls).toBe(1);
+    expect(capturedPrompts[0]).toContain('Keep rollback_token and TK-42');
+  });
+
+  it('uses primary-model new-message review with lightweight guardrails and fail-fast semantics', async () => {
+    const algo = createCompactionAlgorithm();
+    const nodes: SurfaceNode[] = [
+      makeNode(1, 'system', 'system', 0, 'System'),
+      makeNode(2, 'user', 'user', 1, 'Investigate billing migration schema billing_v2 on port 5439. '.repeat(260), {
+        sourceKind: 'user',
+      }),
+      makeNode(3, 'assistant', 'assistant', 1, 'Migration repair verified and tests passed. '.repeat(260)),
+      makeNode(4, 'user', 'user', 2, 'Start a completely new task: plan a Kyoto trip.', { sourceKind: 'user' }),
+    ];
+    const totalTokens = nodes.reduce((s, n) => s + n.tokens, 0);
+    const snapshot: ConversationSnapshot = {
+      sessionId: 's-review',
+      turn: 2,
+      step: 1,
+      nodes,
+      systemTokens: nodes[0].tokens,
+      toolsTokens: 100,
+      surfaceTokens: totalTokens,
+      totalTokens,
+      contextWindow: 128000,
+      pressureRatio: totalTokens / 128000,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 1,
+    };
+
+    const continueLlm: LlmClient = {
+      async complete(req) {
+        expect(req.purpose).toBe('classify');
+        return {
+          text: JSON.stringify({ compact: false, reason: 'Follow-up on same task' }),
+          usage: { inputTokens: 80, outputTokens: 16, cachedTokens: 0 },
+        };
+      },
+    };
+    const continuePlan = await algo.onPreStep({
+      snapshot,
+      incomingUserText: 'Start a completely new task: plan a Kyoto trip.',
+      isNewUserTurn: true,
+      config: DEFAULT_ALGORITHM_CONFIG,
+      llm: continueLlm,
+    });
+    expect(continuePlan.compactSpans).toEqual([]);
+    expect(continuePlan.auxUsage.calls).toBe(1);
+    expect(continuePlan.diagnostics.metrics?.taskBoundaryReviewed).toBe(true);
+    expect(continuePlan.diagnostics.metrics?.taskBoundary).toBe(false);
+
+    const switchLlm: LlmClient = {
+      async complete(req) {
+        if (req.purpose === 'classify') {
+          return {
+            text: '```json\n{"compact": true, "reason": "Unrelated new task"}\n```',
+            usage: { inputTokens: 90, outputTokens: 20, cachedTokens: 0 },
+          };
+        }
+        return MOCK_SUMMARY_LLM.complete(req);
+      },
+    };
+    const switchPlan = await algo.onPreStep({
+      snapshot,
+      incomingUserText: 'Start a completely new task: plan a Kyoto trip.',
+      isNewUserTurn: true,
+      config: DEFAULT_ALGORITHM_CONFIG,
+      llm: switchLlm,
+    });
+    expect(switchPlan.diagnostics.trigger).toBe('task-boundary');
+    expect(switchPlan.compactSpans.length).toBe(1);
+    expect(switchPlan.compactSpans[0].startSeq).toBe(2);
+    expect(switchPlan.compactSpans[0].endSeq).toBe(3);
+    expect(switchPlan.auxUsage.calls).toBe(2);
+
+    // Fail-fast on malformed reviewer output (no regex fallback)
+    const badJsonLlm: LlmClient = {
+      async complete() {
+        return {
+          text: 'not-json',
+          usage: { inputTokens: 50, outputTokens: 5, cachedTokens: 0 },
+        };
+      },
+    };
+    await expect(
+      algo.onPreStep({
+        snapshot,
+        incomingUserText: 'Start a completely new task: plan a Kyoto trip.',
+        isNewUserTurn: true,
+        config: DEFAULT_ALGORITHM_CONFIG,
+        llm: badJsonLlm,
+      }),
+    ).rejects.toThrow(/invalid JSON/i);
+
+    // Guardrail skips reviewer LLM when prior history is only a solitary checkpoint
+    const checkpointOnlyNodes: SurfaceNode[] = [
+      makeNode(1, 'system', 'system', 0, 'System'),
+      makeNode(2, 'user', 'compaction-checkpoint', 1, 'Previous checkpoint summary. '.repeat(350), {
+        sourceKind: 'compact-checkpoint',
+      }),
+      makeNode(3, 'user', 'user', 2, 'New unrelated task', { sourceKind: 'user' }),
+    ];
+    const cpTotal = checkpointOnlyNodes.reduce((s, n) => s + n.tokens, 0);
+    const cpPlan = await algo.onPreStep({
+      snapshot: {
+        ...snapshot,
+        nodes: checkpointOnlyNodes,
+        surfaceTokens: cpTotal,
+        totalTokens: cpTotal,
+      },
+      incomingUserText: 'New unrelated task',
+      isNewUserTurn: true,
+      config: DEFAULT_ALGORITHM_CONFIG,
+      llm: FAILING_LLM,
+    });
+    expect(cpPlan.compactSpans).toEqual([]);
+    expect(cpPlan.auxUsage.calls).toBe(0);
+    expect(cpPlan.diagnostics.metrics?.taskBoundaryReviewed).toBe(false);
   });
 
   it('fails fast without rule-based fallback when main LLM fails during manual compaction', async () => {
@@ -249,6 +418,10 @@ describe('epoch-memory-compactor@3.0.0', () => {
       data: {},
     });
     expect(g1).toBe(g2);
-    expect(g1.length).toBeGreaterThan(20);
+    expect(g1).toContain('compact_context');
+
+    const gDisabled = algo.getSystemGuidance({ ...DEFAULT_ALGORITHM_CONFIG, enableModelTool: false }, undefined);
+    expect(gDisabled).not.toContain('compact_context');
+    expect(gDisabled.length).toBeGreaterThan(20);
   });
 });

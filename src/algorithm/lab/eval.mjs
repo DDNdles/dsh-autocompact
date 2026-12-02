@@ -8,6 +8,7 @@
  *   node lab/eval.mjs                    # Full live evaluation with group/free
  *   node lab/eval.mjs --fast             # Skip recall quizzes; summaries still use group/free
  *   node lab/eval.mjs --scenario <name>  # Run one scenario
+ *   node lab/eval.mjs --scenario algorithm-upgrades # Verify the new live model paths only
  *   node lab/eval.mjs --json             # Emit machine-readable JSON report
  *   node lab/eval.mjs --fixtures-only    # Run local fixtures without model calls
  */
@@ -1617,143 +1618,281 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
     ...extra,
   });
 
-  const boundaryNodes = [
-    safeNode(1, 'system', 'system', 'system', 100),
-    safeNode(2, 'user', 'user', '第一个任务已经完成，保留约束和错误编号。', 9000),
-    safeNode(3, 'assistant', 'assistant', '任务已完成，测试通过。', 9000),
-  ];
+  const fixtureSnapshot = (sessionId, nodes, turn = 2) => {
+    const surfaceTokens = nodes.reduce((sum, node) => sum + node.tokens, 0);
+    return {
+      sessionId,
+      turn,
+      step: 1,
+      nodes,
+      systemTokens: nodes[0]?.kind === 'system' ? nodes[0].tokens : 0,
+      toolsTokens: 0,
+      surfaceTokens,
+      totalTokens: surfaceTokens,
+      contextWindow: 100000,
+      pressureRatio: surfaceTokens / 100000,
+      compactionCount: 0,
+      turnsSinceLastCompaction: 1,
+    };
+  };
   let summaryCalls = 0;
+  let reviewCalls = 0;
+  let reviewText = JSON.stringify({ compact: false, reason: 'The message continues the prior task.' });
+  const reviewRequests = [];
+  const summaryRequests = [];
   const summaryLlm = {
     async complete(request) {
+      if (request.purpose === 'classify') {
+        reviewCalls += 1;
+        reviewRequests.push(request);
+        return {
+          text: reviewText,
+          usage: { inputTokens: 21, outputTokens: 5, cachedTokens: 7 },
+        };
+      }
       summaryCalls += 1;
+      summaryRequests.push(request);
       return {
-        text: '## 意图\n保留已完成任务与约束。',
+        text: '## Task checkpoint\nPreserve the completed work and exact constraints.',
         usage: { inputTokens: 120, outputTokens: 24, cachedTokens: 12 },
       };
     },
   };
-  const boundaryPlan = await algorithm.onPreStep({
-    snapshot: {
-      sessionId: 'fixture-cn-boundary',
-      turn: 2,
-      step: 1,
-      nodes: boundaryNodes,
-      systemTokens: 100,
-      toolsTokens: 0,
-      surfaceTokens: 18100,
-      totalTokens: 18100,
-      contextWindow: 100000,
-      pressureRatio: 0.181,
-      compactionCount: 0,
-      turnsSinceLastCompaction: 1,
-    },
-    incomingUserText: '换个任务，开始新的网页布局问题。',
-    isNewUserTurn: true,
-    config,
-    llm: summaryLlm,
-  });
-  check(
-    'chinese-task-boundary-uses-primary-model',
-    boundaryPlan.diagnostics.trigger === 'task-boundary' &&
-      boundaryPlan.compactSpans.length === 1 &&
-      boundaryPlan.compactSpans[0].summaryText.includes('language="zh"') &&
-      boundaryPlan.auxUsage.calls === summaryCalls &&
-      summaryCalls > 0,
-  );
-
-  const englishBoundaryNodes = [
-    safeNode(1, 'system', 'system', 'system', 100),
-    safeNode(2, 'user', 'user', 'Fix the migration and preserve port 5439.', 9000),
-    safeNode(3, 'assistant', 'assistant', 'Task completed. All tests passed.', 9000),
+  const reviewMemory = {
+    version: 1,
+    promptSection: 'AUTHORITATIVE_ANCHOR=fixture-anchor',
+    data: {},
+  };
+  const completedTaskNodes = [
+    safeNode(1, 'system', 'system', 'You are a fixture assistant.', 100),
+    safeNode(2, 'user', 'user', 'Investigate the billing migration and preserve port 5439.', 9000),
+    safeNode(3, 'assistant', 'assistant', 'The migration is fixed and its tests passed.', 9000),
   ];
-  const englishBoundaryPlan = await algorithm.onPreStep({
-    snapshot: {
-      sessionId: 'fixture-en-boundary',
-      turn: 2,
-      step: 1,
-      nodes: englishBoundaryNodes,
-      systemTokens: 100,
-      toolsTokens: 0,
-      surfaceTokens: 18100,
-      totalTokens: 18100,
-      contextWindow: 100000,
-      pressureRatio: 0.181,
-      compactionCount: 0,
-      turnsSinceLastCompaction: 1,
-    },
-    incomingUserText: 'New task: adjust sidebar keyboard navigation.',
+  const followupPlan = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-followup', completedTaskNodes),
+    incomingUserText: 'What was the exact port again?',
     isNewUserTurn: true,
+    memory: reviewMemory,
     config,
     llm: summaryLlm,
   });
   check(
-    'english-task-boundary-uses-primary-model',
-    englishBoundaryPlan.diagnostics.trigger === 'task-boundary' &&
-      englishBoundaryPlan.compactSpans[0]?.summaryText.includes('language="en"'),
+    'llm-review-false-retains-followup-and-usage',
+    followupPlan.diagnostics.metrics?.taskBoundaryReviewed === true &&
+      followupPlan.diagnostics.metrics?.taskBoundary === false &&
+      followupPlan.diagnostics.metrics?.taskBoundaryReason === 'The message continues the prior task.' &&
+      followupPlan.compactSpans.length === 0 &&
+      followupPlan.auxUsage.calls === 1 &&
+      followupPlan.auxUsage.inputTokens === 21 &&
+      followupPlan.auxUsage.outputTokens === 5 &&
+      followupPlan.auxUsage.cachedTokens === 7 &&
+      reviewCalls === 1,
   );
-
-  const correctionPlan = await algorithm.onPreStep({
-    snapshot: {
-      sessionId: 'fixture-en-correction',
-      turn: 2,
-      step: 1,
-      nodes: englishBoundaryNodes,
-      systemTokens: 100,
-      toolsTokens: 0,
-      surfaceTokens: 18100,
-      totalTokens: 18100,
-      contextWindow: 100000,
-      pressureRatio: 0.181,
-      compactionCount: 0,
-      turnsSinceLastCompaction: 1,
-    },
-    incomingUserText: 'Correction: change the port from 5439 to 5440.',
-    isNewUserTurn: true,
-    config,
-    llm: summaryLlm,
-  });
   check(
-    'english-correction-is-not-a-task-boundary',
-    !correctionPlan.diagnostics.metrics?.taskBoundary &&
-      correctionPlan.compactSpans.length === 0,
+    'review-request-uses-classify-contract-and-prior-context',
+    reviewRequests[0]?.purpose === 'classify' &&
+      reviewRequests[0]?.maxTokens === 128 &&
+      reviewRequests[0]?.temperature === 0 &&
+      reviewRequests[0]?.reuseConversationPrefix === true &&
+      reviewRequests[0]?.messages[1]?.content.includes('AUTHORITATIVE_ANCHOR=fixture-anchor') &&
+      reviewRequests[0]?.messages[1]?.content.includes('Investigate the billing migration') &&
+      reviewRequests[0]?.messages[1]?.content.includes('tests passed') &&
+      reviewRequests[0]?.messages[1]?.content.includes('What was the exact port again?'),
   );
 
-  const injectedNodes = [
-    safeNode(1, 'system', 'system', 'system', 100),
-    ...['agent-instructions', 'runtime-context', 'skill-catalog', 'time-context', 'tool-jobs']
-      .map((sourceKind, index) =>
-        safeNode(index + 2, 'user', 'user', `INJECTED_${sourceKind}`, 1000, { sourceKind }),
-      ),
-    safeNode(7, 'assistant', 'assistant', 'Completed.', 5000),
+  reviewText = '```json\n{"compact":true,"reason":"A different task follows the completed migration work."}\n```';
+  const incomingText = 'Start a separate task to design mobile onboarding animations.';
+  const incomingSeq = 7;
+  const newTaskNodes = [
+    safeNode(1, 'system', 'system', 'You are a fixture assistant.', 100),
+    safeNode(2, 'user', 'user', 'Investigate the billing migration and preserve port 5439.', 9000),
+    safeNode(3, 'assistant', 'assistant', 'The migration is fixed and its tests passed.', 9000),
+    safeNode(4, 'user', 'user', 'Protected runtime context.', 20, { sourceKind: 'runtime-context' }),
+    safeNode(5, 'user', 'user', 'Review the failed integration run for the billing migration.', 9000),
+    safeNode(6, 'assistant', 'assistant', 'The integration issue is resolved and the migration is complete.', 9000),
+    safeNode(incomingSeq, 'user', 'user', incomingText, 80, { turn: 2 }),
   ];
-  const injectedMemory = extractAndMergeMemory(injectedNodes);
-  const injectedPlan = await algorithm.onPreStep({
-    snapshot: {
-      sessionId: 'fixture-injection',
-      turn: 2,
-      step: 1,
-      nodes: injectedNodes,
-      systemTokens: 100,
-      toolsTokens: 0,
-      surfaceTokens: 10100,
-      totalTokens: 10100,
-      contextWindow: 100000,
-      pressureRatio: 0.101,
-      compactionCount: 0,
-      turnsSinceLastCompaction: 1,
-    },
-    incomingUserText: 'A new unrelated human task.',
+  const trueReviewPlan = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-new-task', newTaskNodes),
+    incomingUserText: incomingText,
     isNewUserTurn: true,
-    memory: injectedMemory,
+    memory: reviewMemory,
     config,
     llm: summaryLlm,
   });
   check(
-    'system-injection-excluded-from-memory-and-boundary',
-    !injectedPlan.diagnostics.metrics?.taskBoundary &&
-      ['agent-instructions', 'runtime-context', 'skill-catalog', 'time-context', 'tool-jobs']
-        .every((sourceKind) => !injectedMemory.promptSection.includes(`INJECTED_${sourceKind}`)),
+    'llm-review-true-compacts-prior-ranges-and-preserves-incoming-seq',
+    trueReviewPlan.diagnostics.trigger === 'task-boundary' &&
+      trueReviewPlan.diagnostics.metrics?.taskBoundaryReviewed === true &&
+      trueReviewPlan.diagnostics.metrics?.taskBoundary === true &&
+      trueReviewPlan.compactSpans.length === 2 &&
+      trueReviewPlan.compactSpans.every((span) => span.endSeq < incomingSeq) &&
+      trueReviewPlan.auxUsage.calls === 3 &&
+      trueReviewPlan.auxUsage.inputTokens === 261 &&
+      trueReviewPlan.auxUsage.outputTokens === 53 &&
+      trueReviewPlan.auxUsage.cachedTokens === 31,
   );
+
+  let skippedReviewCalls = 0;
+  const skippedReviewLlm = {
+    async complete() {
+      skippedReviewCalls += 1;
+      return {
+        text: '{"compact":false,"reason":"unused"}',
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    },
+  };
+  const shortHistoryNodes = [
+    safeNode(1, 'system', 'system', 'system', 100),
+    safeNode(2, 'user', 'user', 'A short prior user request.', 400),
+    safeNode(3, 'assistant', 'assistant', 'A short prior response.', 500),
+  ];
+  const shortHistoryPlan = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-below-threshold', shortHistoryNodes),
+    incomingUserText: 'A new message.',
+    isNewUserTurn: true,
+    config,
+    llm: skippedReviewLlm,
+  });
+  check(
+    'review-guardrail-skips-below-threshold-without-model-call',
+    shortHistoryPlan.diagnostics.metrics?.taskBoundaryReviewed === false &&
+      shortHistoryPlan.diagnostics.metrics?.taskBoundary === false &&
+      shortHistoryPlan.diagnostics.metrics?.taskBoundaryReason.includes('at least') &&
+      skippedReviewCalls === 0,
+  );
+
+  const checkpointNodes = [
+    safeNode(1, 'system', 'system', 'system', 100),
+    safeNode(2, 'user', 'user', 'A prior human request.', 120),
+    safeNode(3, 'user', 'user', 'Protected runtime context.', 20, { sourceKind: 'runtime-context' }),
+    safeNode(4, 'assistant', 'compaction-checkpoint', 'A prior checkpoint only.', 3000),
+  ];
+  const checkpointPlan = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-solitary-checkpoint', checkpointNodes),
+    incomingUserText: 'A new unrelated request.',
+    isNewUserTurn: true,
+    config,
+    llm: skippedReviewLlm,
+  });
+  check(
+    'review-guardrail-skips-solitary-checkpoint-without-model-call',
+    checkpointPlan.diagnostics.metrics?.taskBoundaryReviewed === false &&
+      checkpointPlan.diagnostics.metrics?.taskBoundaryReason.includes('only a compaction checkpoint') &&
+      skippedReviewCalls === 0,
+  );
+
+  const injectedOnlyNodes = [
+    safeNode(1, 'system', 'system', 'system', 100),
+    safeNode(2, 'user', 'user', 'Injected time context only.', 3000, { sourceKind: 'time-context' }),
+    safeNode(3, 'assistant', 'assistant', 'Prior assistant outcome.', 3000),
+  ];
+  const injectedOnlyPlan = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-injected-only', injectedOnlyNodes),
+    incomingUserText: 'A new user request.',
+    isNewUserTurn: true,
+    config,
+    llm: skippedReviewLlm,
+  });
+  check(
+    'review-guardrail-requires-prior-human-user-message',
+    injectedOnlyPlan.diagnostics.metrics?.taskBoundaryReviewed === false &&
+      injectedOnlyPlan.diagnostics.metrics?.taskBoundaryReason.includes('No prior human user message') &&
+      skippedReviewCalls === 0,
+  );
+
+  const disabledReview = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-disabled', completedTaskNodes),
+    incomingUserText: 'A distinct new task.',
+    isNewUserTurn: true,
+    config: { ...config, enableTaskBoundaryDetection: false },
+    llm: skippedReviewLlm,
+  });
+  check(
+    'review-guardrail-respects-config-and-new-turn',
+    disabledReview.diagnostics.metrics?.taskBoundaryReviewed === false &&
+      disabledReview.diagnostics.metrics?.taskBoundaryReason.includes('disabled') &&
+      skippedReviewCalls === 0,
+  );
+  const sameTurnReview = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-not-new-turn', completedTaskNodes),
+    incomingUserText: 'A message on an existing turn.',
+    isNewUserTurn: false,
+    config,
+    llm: skippedReviewLlm,
+  });
+  const emptyMessageReview = await algorithm.onPreStep({
+    snapshot: fixtureSnapshot('fixture-review-empty-message', completedTaskNodes),
+    incomingUserText: '   ',
+    isNewUserTurn: true,
+    config,
+    llm: skippedReviewLlm,
+  });
+  check(
+    'review-guardrail-requires-new-nonempty-user-turn',
+    sameTurnReview.diagnostics.metrics?.taskBoundaryReviewed === false &&
+      emptyMessageReview.diagnostics.metrics?.taskBoundaryReviewed === false &&
+      skippedReviewCalls === 0,
+  );
+
+  const reviewFailureInput = {
+    snapshot: fixtureSnapshot('fixture-review-failure', completedTaskNodes),
+    incomingUserText: 'A new task.',
+    isNewUserTurn: true,
+    config,
+  };
+  let reviewErrorCalls = 0;
+  let reviewErrorThrown = false;
+  try {
+    await algorithm.onPreStep({
+      ...reviewFailureInput,
+      llm: {
+        async complete() {
+          reviewErrorCalls += 1;
+          throw new Error('fixture reviewer unavailable');
+        },
+      },
+    });
+  } catch (error) {
+    reviewErrorThrown = error.message.includes('fixture reviewer unavailable');
+  }
+  check('llm-review-error-is-fail-fast', reviewErrorThrown && reviewErrorCalls === 1);
+
+  let malformedReviewCalls = 0;
+  let malformedReviewThrown = false;
+  try {
+    await algorithm.onPreStep({
+      ...reviewFailureInput,
+      llm: {
+        async complete() {
+          malformedReviewCalls += 1;
+          return { text: '{"compact":', usage: { inputTokens: 1, outputTokens: 1 } };
+        },
+      },
+    });
+  } catch (error) {
+    malformedReviewThrown = error.message.includes('invalid JSON');
+  }
+  check('llm-review-malformed-json-is-fail-fast', malformedReviewThrown && malformedReviewCalls === 1);
+
+  let invalidSchemaThrown = false;
+  try {
+    await algorithm.onPreStep({
+      ...reviewFailureInput,
+      llm: {
+        async complete() {
+          return {
+            text: '{"compact":"true","reason":"invalid"}',
+            usage: { inputTokens: 1, outputTokens: 1 },
+          };
+        },
+      },
+    });
+  } catch (error) {
+    invalidSchemaThrown = error.message.includes('invalid JSON schema');
+  }
+  check('llm-review-invalid-schema-is-fail-fast', invalidSchemaThrown);
 
   const correctionMemory = extractAndMergeMemory([
     safeNode(1, 'user', 'user', '把端口从8080改为9443。', 64),
@@ -1765,22 +1904,61 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
 
   const tools = algorithm.getTools(config);
   const guidance = algorithm.getSystemGuidance(config);
+  const disabledGuidance = algorithm.getSystemGuidance(
+    { ...config, enableModelTool: false, mode: 'aggressive' },
+    reviewMemory,
+  );
   check(
-    'compact-tool-default-enabled-and-guidance-prefix-stable',
+    'guidance-is-static-and-tool-aware',
     tools.some((tool) => tool.name === 'compact_context') &&
-      guidance === algorithm.getSystemGuidance({ ...config, mode: 'aggressive' }),
+      guidance === algorithm.getSystemGuidance(
+        { ...config, mode: 'aggressive' },
+        { version: 99, promptSection: 'different memory', data: {} },
+      ) &&
+      guidance.includes('compact_context({ action: "compact", reason, focus })') &&
+      guidance.includes('compact_context({ action: "pin", key, value, category })') &&
+      disabledGuidance === algorithm.getSystemGuidance(
+        { ...config, enableModelTool: false, mode: 'conservative' },
+      ) &&
+      !disabledGuidance.includes('compact_context'),
   );
   const compactTool = tools.find((tool) => tool.name === 'compact_context');
-  const callsBeforeModelTool = summaryCalls;
-  const modelToolResult = await compactTool.execute(
-    { action: 'compact', startSeq: 20, endSeq: 21 },
+  const toolSchema = compactTool.parameters;
+  check(
+    'compact-tool-schema-supports-full-compact-and-pin',
+    toolSchema.required.includes('action') &&
+      toolSchema.properties.action.enum.includes('compact') &&
+      toolSchema.properties.action.enum.includes('pin') &&
+      toolSchema.properties.reason.type === 'string' &&
+      toolSchema.properties.focus.type === 'string' &&
+      toolSchema.properties.key.type === 'string' &&
+      toolSchema.properties.value.type === 'string' &&
+      !('startSeq' in toolSchema.properties) &&
+      !('endSeq' in toolSchema.properties),
+  );
+
+  const modelToolNodes = [
+    safeNode(1, 'system', 'system', 'Fixture system prompt.', 100),
+    safeNode(2, 'user', 'user', 'Preserve FACT_MODEL_TOOL=orion-7 and the error code E_TOOL_731.', 8000),
+    safeNode(3, 'assistant', 'assistant', 'The first investigation recorded FACT_MODEL_TOOL=orion-7.', 8000),
+    safeNode(4, 'user', 'user', 'Protected runtime context.', 20, { sourceKind: 'runtime-context' }),
+    safeNode(5, 'user', 'user', 'Retain release constraint MAX_WORKERS=12 and the deployment path services/edge/deploy.ts.', 8000),
+    safeNode(6, 'assistant', 'assistant', 'The deployment investigation completed with MAX_WORKERS=12.', 8000),
     {
-      snapshot: {
-        nodes: [
-          safeNode(20, 'user', 'user', 'Preserve the active goal and exact constraint.', 9000),
-          safeNode(21, 'assistant', 'assistant', 'The earlier action completed.', 9000),
-        ],
-      },
+      ...safeNode(7, 'assistant', 'assistant', 'Calling compact_context for the completed investigation.', 80),
+      toolCalls: [{ callId: 'compact-call', name: 'compact_context', arguments: '{}' }],
+      safeCutAfter: false,
+    },
+  ];
+  const summaryRequestsBeforeTool = summaryRequests.length;
+  const modelToolResult = await compactTool.execute(
+    {
+      action: 'compact',
+      reason: 'The release investigation is complete.',
+      focus: 'Preserve exact identifiers and the active deployment constraints.',
+    },
+    {
+      snapshot: fixtureSnapshot('fixture-model-tool-full-compaction', modelToolNodes, 3),
       memory: undefined,
       config,
       llm: summaryLlm,
@@ -1788,10 +1966,79 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
     },
   );
   check(
-    'compact-tool-action-calls-primary-model',
+    'compact-tool-compacts-all-safe-ranges',
     modelToolResult.ok &&
-      modelToolResult.plan.auxUsage.calls === 1 &&
-      summaryCalls === callsBeforeModelTool + 1,
+      modelToolResult.plan.compactSpans.length === 2 &&
+      modelToolResult.plan.compactSpans[0].startSeq === 2 &&
+      modelToolResult.plan.compactSpans[0].endSeq === 3 &&
+      modelToolResult.plan.compactSpans[1].startSeq === 5 &&
+      modelToolResult.plan.compactSpans[1].endSeq === 6,
+  );
+  check(
+    'compact-tool-preserves-hot-tail-and-reason',
+    modelToolResult.plan.compactSpans.every((span) =>
+      span.trigger === 'model-tool' &&
+      span.reason === 'The release investigation is complete.' &&
+      span.endSeq < 7,
+    ),
+  );
+  check(
+    'compact-tool-forwards-focus-and-usage',
+    modelToolResult.plan.auxUsage.calls === 2 &&
+      modelToolResult.plan.memoryState?.version === 1 &&
+      summaryRequests.length === summaryRequestsBeforeTool + 2 &&
+      summaryRequests.slice(summaryRequestsBeforeTool)
+        .every((request) => request.messages[1].content.includes(
+          'Preserve exact identifiers and the active deployment constraints.',
+        )),
+  );
+
+  let compactGuardCalls = 0;
+  const compactGuardLlm = {
+    async complete() {
+      compactGuardCalls += 1;
+      return {
+        text: 'unused',
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    },
+  };
+  const shortToolNodes = [
+    safeNode(1, 'system', 'system', 'Fixture system prompt.', 100),
+    safeNode(2, 'user', 'user', 'A short prior request.', 200),
+    safeNode(3, 'assistant', 'assistant', 'A short prior response.', 200),
+    safeNode(4, 'assistant', 'assistant', 'Active compact_context tool call.', 20),
+  ];
+  const shortToolResult = await compactTool.execute(
+    { action: 'compact' },
+    {
+      snapshot: fixtureSnapshot('fixture-tool-below-threshold', shortToolNodes, 3),
+      config,
+      llm: compactGuardLlm,
+    },
+  );
+  const checkpointToolNodes = [
+    safeNode(1, 'system', 'system', 'Fixture system prompt.', 100),
+    safeNode(2, 'user', 'user', 'A prior human request.', 100),
+    safeNode(3, 'user', 'user', 'Protected runtime context.', 20, { sourceKind: 'runtime-context' }),
+    safeNode(4, 'assistant', 'compaction-checkpoint', 'Only a compaction checkpoint.', 3000),
+    safeNode(5, 'assistant', 'assistant', 'Active compact_context tool call.', 20),
+  ];
+  const checkpointToolResult = await compactTool.execute(
+    { action: 'compact' },
+    {
+      snapshot: fixtureSnapshot('fixture-tool-solitary-checkpoint', checkpointToolNodes, 3),
+      config,
+      llm: compactGuardLlm,
+    },
+  );
+  check(
+    'compact-tool-guardrails-skip-without-llm',
+    !shortToolResult.ok &&
+      shortToolResult.message.includes('at least') &&
+      !checkpointToolResult.ok &&
+      checkpointToolResult.message.includes('only a compaction checkpoint') &&
+      compactGuardCalls === 0,
   );
 
   const overlapNodes = [
@@ -1914,6 +2161,297 @@ async function runAlgorithmFixtures(createCompactionAlgorithm, extractAndMergeMe
   check('primary-model-failure-is-fail-fast-after-model-retry', failedFast && failedCalls >= 2);
 
   return { passed: fixtures.every((fixture) => fixture.passed), fixtures };
+}
+
+async function runLiveUpgradeChecks(algorithm, config) {
+  const totals = { calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
+  const requests = [];
+  const completeLive = async (messages, options = {}) => {
+    const response = await callFreeModel(messages, {
+      maxTokens: options.maxTokens ?? 1024,
+      temperature: options.temperature ?? 0,
+      signal: options.signal,
+      timeoutMs: 90000,
+      attempts: 1,
+    });
+    totals.calls += 1;
+    totals.inputTokens += response.usage.inputTokens;
+    totals.outputTokens += response.usage.outputTokens;
+    totals.cachedTokens += response.usage.cachedTokens ?? 0;
+    return response;
+  };
+  const llm = {
+    async complete(request, signal) {
+      requests.push({
+        purpose: request.purpose,
+        messages: request.messages,
+        maxTokens: request.maxTokens,
+        temperature: request.temperature,
+        reuseConversationPrefix: request.reuseConversationPrefix,
+      });
+      return completeLive(request.messages, {
+        maxTokens: request.maxTokens,
+        temperature: request.temperature,
+        signal,
+      });
+    },
+  };
+  const reviewNodes = [
+    {
+      seq: 1,
+      role: 'system',
+      kind: 'system',
+      turn: 0,
+      tokens: 100,
+      text: 'You are an engineering assistant. Preserve exact project facts.',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+    {
+      seq: 2,
+      role: 'user',
+      kind: 'user',
+      turn: 1,
+      tokens: 12000,
+      text: 'Investigate the billing migration in schema billing_v2. The database port is 5439, and audit_trail must never be dropped.',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+    {
+      seq: 3,
+      role: 'assistant',
+      kind: 'assistant',
+      turn: 1,
+      tokens: 12000,
+      text: 'The billing migration repair is complete. Regression tests passed, and audit_trail remains untouched.',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+  ];
+  const reviewSnapshot = buildSnapshot(
+    'live-new-message-review',
+    2,
+    1,
+    reviewNodes,
+    100000,
+    0,
+    1,
+    0,
+  );
+  const followupPlan = await algorithm.onPreStep({
+    snapshot: reviewSnapshot,
+    incomingUserText: 'What exact port and schema were used for that migration?',
+    isNewUserTurn: true,
+    config,
+    llm,
+  });
+  const followupResult = {
+    reviewed: followupPlan.diagnostics.metrics?.taskBoundaryReviewed === true,
+    compact: followupPlan.diagnostics.metrics?.taskBoundary,
+    reason: followupPlan.diagnostics.metrics?.taskBoundaryReason,
+    compactSpans: followupPlan.compactSpans.length,
+  };
+  if (!followupResult.reviewed || followupResult.compact !== false || followupResult.compactSpans !== 0) {
+    throw new Error(`Live follow-up review did not return compact:false: ${JSON.stringify(followupResult)}`);
+  }
+
+  const newTaskPlan = await algorithm.onPreStep({
+    snapshot: reviewSnapshot,
+    incomingUserText: 'Start an unrelated task to plan a three-day Kyoto itinerary with accessible transit.',
+    isNewUserTurn: true,
+    config,
+    llm,
+  });
+  const newTaskResult = {
+    reviewed: newTaskPlan.diagnostics.metrics?.taskBoundaryReviewed === true,
+    compact: newTaskPlan.diagnostics.metrics?.taskBoundary,
+    reason: newTaskPlan.diagnostics.metrics?.taskBoundaryReason,
+    compactSpans: newTaskPlan.compactSpans.length,
+  };
+  if (!newTaskResult.reviewed || newTaskResult.compact !== true || newTaskResult.compactSpans === 0) {
+    throw new Error(`Live unrelated-task review did not compact prior history: ${JSON.stringify(newTaskResult)}`);
+  }
+
+  const compactTool = algorithm.getTools(config).find((tool) => tool.name === 'compact_context');
+  if (!compactTool) throw new Error('Live compact_context verification requires the model tool to be enabled.');
+  const focus = 'Retain exact identifiers, limits, and file paths for later recall.';
+  const compactNodes = [
+    {
+      seq: 1,
+      role: 'system',
+      kind: 'system',
+      turn: 0,
+      tokens: 100,
+      text: 'You are an engineering assistant. Preserve exact historical facts.',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+    {
+      seq: 2,
+      role: 'user',
+      kind: 'user',
+      turn: 1,
+      tokens: 9000,
+      text: 'Migration incident record: schema ledger_v3, error E_MIG_4821, rollback marker RB-7319. The audit_log table must remain untouched. Record these exact facts.',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+    {
+      seq: 3,
+      role: 'assistant',
+      kind: 'assistant',
+      turn: 1,
+      tokens: 9000,
+      text: 'The migration investigation is complete. The exact schema is ledger_v3, error E_MIG_4821, rollback marker RB-7319, and audit_log remains untouched.',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+    {
+      seq: 4,
+      role: 'user',
+      kind: 'user',
+      turn: 2,
+      tokens: 100,
+      text: 'Protected runtime context.',
+      sourceKind: 'runtime-context',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+    {
+      seq: 5,
+      role: 'user',
+      kind: 'user',
+      turn: 2,
+      tokens: 9000,
+      text: 'Release record: MAX_WORKERS=14, deploy path services/ledger/release.ts, and latency metric ledger.flush.p99. Preserve these exact values.',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+    {
+      seq: 6,
+      role: 'assistant',
+      kind: 'assistant',
+      turn: 2,
+      tokens: 9000,
+      text: 'The release investigation is complete. MAX_WORKERS=14, services/ledger/release.ts, and ledger.flush.p99 are the recorded values.',
+      safeCutBefore: true,
+      safeCutAfter: true,
+    },
+    {
+      seq: 7,
+      role: 'assistant',
+      kind: 'assistant',
+      turn: 3,
+      tokens: 80,
+      text: 'Calling compact_context for the completed release investigations.',
+      toolCalls: [{ callId: 'live-compact-call', name: 'compact_context', arguments: '{}' }],
+      safeCutBefore: true,
+      safeCutAfter: false,
+    },
+  ];
+  const compactSnapshot = buildSnapshot(
+    'live-compact-context',
+    3,
+    1,
+    compactNodes,
+    100000,
+    0,
+    1,
+    0,
+  );
+  const compactStart = requests.length;
+  const compactResult = await compactTool.execute(
+    {
+      action: 'compact',
+      reason: 'Both completed release investigations can be summarized.',
+      focus,
+    },
+    { snapshot: compactSnapshot, config, llm },
+  );
+  const compactRequests = requests.slice(compactStart);
+  if (
+    !compactResult.ok ||
+    compactResult.plan.compactSpans.length !== 2 ||
+    compactResult.plan.compactSpans.some((span) =>
+      span.trigger !== 'model-tool' ||
+      span.endSeq >= 7 ||
+      span.reason !== 'Both completed release investigations can be summarized.',
+    ) ||
+    compactRequests.length !== 2 ||
+    compactRequests.some((request) =>
+      request.purpose !== 'summarize' ||
+      !request.messages[1].content.includes(focus),
+    )
+  ) {
+    throw new Error(`Live compact_context did not compact all focused history before the hot tail: ${JSON.stringify(compactResult)}`);
+  }
+
+  const safetyViolations = [];
+  const compacted = applyPlanToSurface(
+    compactNodes,
+    compactResult.plan,
+    { value: 8 },
+    safetyViolations,
+  );
+  if (safetyViolations.length > 0 || !compacted.nodes.some((node) => node.seq === 7)) {
+    throw new Error(`Live compact_context produced unsafe surface edits: ${JSON.stringify(safetyViolations)}`);
+  }
+  const recallMessages = [
+    {
+      role: 'system',
+      content: `${compactNodes[0].text}\n\n${algorithm.getSystemGuidance(config)}`,
+    },
+    ...compacted.nodes
+      .filter((node) => node.kind !== 'system')
+      .map((node) => ({
+        role: node.role === 'assistant' ? 'assistant' : 'user',
+        content: node.role === 'tool'
+          ? `[Tool ${node.toolName ?? 'tool'} result]\n${node.text}`
+          : node.text,
+      })),
+    {
+      role: 'user',
+      content: 'Recall the exact migration schema, error code, rollback marker, protected table, MAX_WORKERS value, deploy path, and latency metric.',
+    },
+  ];
+  const recall = await completeLive(recallMessages, { maxTokens: 256, temperature: 0 });
+  const mustInclude = [
+    'ledger_v3',
+    'E_MIG_4821',
+    'RB-7319',
+    'audit_log',
+    'services/ledger/release.ts',
+    'ledger.flush.p99',
+  ];
+  const lowerRecall = recall.text.toLowerCase();
+  const missing = mustInclude.filter((value) => !lowerRecall.includes(value.toLowerCase()));
+  const workerLimitRecalled = /MAX_WORKERS.{0,12}14/i.test(recall.text);
+  if (!workerLimitRecalled) missing.push('MAX_WORKERS=14');
+  if (missing.length > 0) {
+    throw new Error(`Live compacted-history recall missed ${JSON.stringify(missing)}: ${recall.text}`);
+  }
+
+  return {
+    scenario: 'algorithm-upgrades',
+    endpoint: API_BASE,
+    model: ALLOWED_MODEL,
+    passed: true,
+    newMessageReview: {
+      followup: followupResult,
+      unrelatedTask: newTaskResult,
+    },
+    compactContext: {
+      ok: compactResult.ok,
+      compactedSpans: compactResult.plan.compactSpans.length,
+      hotTailSeqPreserved: compacted.nodes.some((node) => node.seq === 7),
+      focusForwarded: compactRequests.length === 2 &&
+        compactRequests.every((request) => request.messages[1].content.includes(focus)),
+      recall: recall.text,
+      recalledFacts: [...mustInclude, ...(workerLimitRecalled ? ['MAX_WORKERS=14'] : [])],
+      safetyViolations,
+    },
+    usage: totals,
+  };
 }
 
 function makeLongTurnOutput(step) {
@@ -2177,6 +2715,10 @@ async function main() {
   );
   if (fixturesOnly) {
     console.log(JSON.stringify({ prunerFixtures, algorithmFixtures }, null, 2));
+    return;
+  }
+  if (onlyScenario === 'algorithm-upgrades') {
+    console.log(JSON.stringify(await runLiveUpgradeChecks(candidate, DEFAULT_ALGORITHM_CONFIG), null, 2));
     return;
   }
 

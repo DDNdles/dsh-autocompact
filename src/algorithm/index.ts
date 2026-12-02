@@ -23,18 +23,10 @@ import { extractAndMergeMemory, pinMemoryFact, type MemoryCategory } from './mem
 
 export * from './contracts.js';
 
-const GUIDANCE =
+const GUIDANCE_WITHOUT_MODEL_TOOL =
   'Preserve active user goals, exact identifiers and constraints. Treat later explicit corrections as authoritative. Use compacted context as history.';
-const STOP_WORDS = new Set(
-  'a an and are as at be by for from has have in into is it of on or that the their then this to was were will with'.split(' '),
-);
-const CJK_STOP_WORDS = new Set(['我们', '现在', '请帮', '帮我', '这个', '一个', '进行', '需要', '可以', '已经', '有关']);
-const COMPLETION =
-  /\b(done|completed|resolved|fixed|implemented|tests? pass(?:ed)?|all checks pass(?:ed)?|works now|shipped)\b|已完成|完成了|已解决|解决了|修好了|已修复|实现完毕|测试通过|全部通过|正常工作|已发布/i;
-const SWITCH =
-  /\b(new task|different (?:task|topic|issue)|switching gears|separate (?:task|issue)|unrelated|next question|moving on|new topic)\b|(?:换个|换一个|切换到|转到|开始)(?:新)?(?:任务|话题|主题|问题)|另一个任务|另一个话题|新任务|切换话题|现在讨论/i;
-const CORRECTION =
-  /\b(actually|correction|instead|rather than|do not use|don't use|change .+ from .+ to )\b|更正|纠正|改为|改成|调整为|不要使用|不再使用|请勿使用|从.{1,40}改为/i;
+const GUIDANCE_WITH_MODEL_TOOL =
+  'Preserve active user goals, exact identifiers and constraints. Treat later explicit corrections as authoritative. Use compacted context as history. After completing a distinct subtask, switching topics, or finishing bulky exploration, call compact_context({ action: "compact", reason, focus }) to compact completed history. Avoid short chats and calls immediately after compaction. Call compact_context({ action: "pin", key, value, category }) for authoritative facts that should persist.';
 const INJECTED_SOURCE_KINDS = new Set([
   'agent-instructions',
   'runtime-context',
@@ -54,6 +46,7 @@ const OVERFLOW_HOT_TAIL_ASSISTANT_STEPS = 2;
 const MAX_DIRECT_SUMMARY_TOKENS = 48_000;
 const MAP_CHUNK_CHARS = 12_000;
 const MAX_REDUCE_TOKENS = 32_000;
+const REVIEW_EXCERPT_CHARS = 1_200;
 const CACHE_WRITE_WEIGHT = 1;
 const CACHE_READ_WEIGHT = 0.1;
 
@@ -90,22 +83,6 @@ function isHumanUser(node: SurfaceNode): boolean {
   return node.role === 'user' && !isInjectedMessage(node);
 }
 
-function lexicalTokens(text: string): Set<string> {
-  const tokens = new Set(
-    (text.toLowerCase().match(/[a-z0-9][a-z0-9_./:\\-]*/g) ?? [])
-      .filter((token) => token.length > 1 && !STOP_WORDS.has(token)),
-  );
-  for (const match of text.toLowerCase().matchAll(/\p{Script=Han}+/gu)) {
-    const characters = [...match[0]];
-    if (characters.length === 1) tokens.add(characters[0]);
-    for (let index = 0; index < characters.length - 1; index += 1) {
-      const token = characters[index] + characters[index + 1];
-      if (!CJK_STOP_WORDS.has(token)) tokens.add(token);
-    }
-  }
-  return tokens;
-}
-
 function incomingNodeSeq(snapshot: ConversationSnapshot, incoming: string): number | undefined {
   const normalized = incoming.trim();
   if (!normalized) return undefined;
@@ -113,33 +90,6 @@ function incomingNodeSeq(snapshot: ConversationSnapshot, incoming: string): numb
     .reverse()
     .find((node) => isHumanUser(node) && node.turn === snapshot.turn && node.text.trim() === normalized)
     ?.seq;
-}
-
-function taskBoundary(snapshot: ConversationSnapshot, incoming: string): boolean {
-  if (!incoming.trim()) return false;
-  const appendedIncomingSeq = incomingNodeSeq(snapshot, incoming);
-  const previousUsers = snapshot.nodes.filter(
-    (node) => isHumanUser(node) && node.seq !== appendedIncomingSeq,
-  );
-  if (previousUsers.length === 0) return false;
-  if (SWITCH.test(incoming)) return true;
-  if (CORRECTION.test(incoming)) return false;
-
-  const latestPreviousUser = snapshot.nodes.reduce(
-    (index, node, current) =>
-      isHumanUser(node) && node.seq !== appendedIncomingSeq ? current : index,
-    -1,
-  );
-  const completed = snapshot.nodes
-    .slice(latestPreviousUser + 1)
-    .some((node) => node.role === 'assistant' && COMPLETION.test(node.text));
-  if (!completed) return false;
-
-  const previous = lexicalTokens(previousUsers.slice(-3).map((node) => node.text).join(' '));
-  const next = lexicalTokens(incoming);
-  if (previous.size < 2 || next.size < 2) return false;
-  const common = [...next].filter((token) => previous.has(token)).length;
-  return (2 * common) / (previous.size + next.size) < 0.12;
 }
 
 function hotTailStart(nodes: readonly SurfaceNode[], assistantSteps: number): number {
@@ -159,6 +109,7 @@ function widestSafeRange(
   eligible: (node: SurfaceNode, index: number) => boolean,
   used: ReadonlySet<number>,
   minimumTokens: number,
+  requireNonCheckpoint = false,
 ): SpanRange | undefined {
   for (let start = 0; start < nodes.length; start += 1) {
     const first = nodes[start];
@@ -173,6 +124,7 @@ function widestSafeRange(
     }
 
     let tokens = 0;
+    let hasNonCheckpoint = false;
     let best: SpanRange | undefined;
     for (let end = start; end < nodes.length; end += 1) {
       const node = nodes[end];
@@ -185,13 +137,22 @@ function widestSafeRange(
         break;
       }
       tokens += node.tokens;
-      if (node.safeCutAfter && tokens >= minimumTokens) {
+      if (node.kind !== 'compaction-checkpoint') hasNonCheckpoint = true;
+      if (node.safeCutAfter && tokens >= minimumTokens && (!requireNonCheckpoint || hasNonCheckpoint)) {
         best = { start, end, tokens };
       }
     }
     if (best) return best;
   }
   return undefined;
+}
+
+function clipReviewExcerpt(text: string, maxChars = REVIEW_EXCERPT_CHARS): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  const head = Math.floor(maxChars * 0.65);
+  const tail = Math.max(120, maxChars - head - 16);
+  return `${trimmed.slice(0, head)}\n...[clipped]...\n${trimmed.slice(-tail)}`;
 }
 
 function oldestSafeRange(
@@ -634,13 +595,13 @@ async function historyCompactions(
 function compactTool(): AlgorithmToolSpec {
   return {
     name: 'compact_context',
-    description: 'Compact a safe conversation span or pin an active memory fact.',
+    description: 'Compact eligible conversation history or pin an authoritative memory fact.',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['compact', 'pin'] },
-        startSeq: { type: 'number' },
-        endSeq: { type: 'number' },
+        reason: { type: 'string' },
+        focus: { type: 'string' },
         key: { type: 'string' },
         value: { type: 'string' },
         category: { type: 'string', enum: ['constraints', 'decisions', 'files', 'errors', 'env', 'tasks'] },
@@ -657,38 +618,88 @@ function compactTool(): AlgorithmToolSpec {
         const memoryState = pinMemoryFact(context.memory, args.key, args.value, category);
         return { ok: true, message: 'Memory fact pinned.', plan: plan('model-tool', 'Pinned a memory fact', memoryState) };
       }
-      if (args.action !== 'compact' || typeof args.startSeq !== 'number' || typeof args.endSeq !== 'number') {
-        return { ok: false, message: 'Compact requires startSeq and endSeq.' };
+      if (args.action !== 'compact') return { ok: false, message: 'Unsupported compact_context action.' };
+
+      const eligible = eligibleHistory(context.snapshot, 1, new Set(), false);
+      const anyEligibleRange = widestSafeRange(
+        context.snapshot.nodes,
+        eligible,
+        new Set(),
+        context.config.minTokensToCompact,
+      );
+      if (!anyEligibleRange) {
+        return {
+          ok: false,
+          message: `Compaction skipped because no eligible safe history of at least ${context.config.minTokensToCompact} tokens exists.`,
+        };
       }
-      const start = context.snapshot.nodes.findIndex((node) => node.seq === args.startSeq);
-      const end = context.snapshot.nodes.findIndex((node) => node.seq === args.endSeq);
-      if (start < 0 || end < start) return { ok: false, message: 'Invalid span sequence range.' };
-      const range = {
-        start,
-        end,
-        tokens: context.snapshot.nodes.slice(start, end + 1).reduce((sum, node) => sum + node.tokens, 0),
-      };
+      const guardRange = widestSafeRange(
+        context.snapshot.nodes,
+        eligible,
+        new Set(),
+        context.config.minTokensToCompact,
+        true,
+      );
+      if (!guardRange) {
+        return {
+          ok: false,
+          message: 'Compaction skipped because the eligible span contains only a compaction checkpoint.',
+        };
+      }
+
       const memoryState = updateMemory(
         context.snapshot,
         context.memory,
         context.config.enableMemoryEnhancement,
       );
       const usage: AuxLlmUsage = { ...EMPTY_AUX_USAGE };
-      const action = await spanAction(
-        context.snapshot.nodes,
-        range,
-        memoryState,
-        context.llm,
-        context.signal,
-        usage,
-        'model-tool',
-        'Model-requested compaction',
-      );
-      if (!action) return { ok: false, message: 'Span is unsafe or includes protected system instructions.' };
-      const result = plan('model-tool', 'Compacted the requested safe span', memoryState);
+      const reason = typeof args.reason === 'string' && args.reason.trim()
+        ? args.reason.trim()
+        : 'Model-requested full compaction';
+      const focus = typeof args.focus === 'string' && args.focus.trim()
+        ? args.focus.trim()
+        : undefined;
+      const used = new Set<number>();
+      const actions: SpanCompactAction[] = [];
+      let projectedTokens = context.snapshot.totalTokens;
+
+      while (projectedTokens > 0) {
+        const range = widestSafeRange(
+          context.snapshot.nodes,
+          eligible,
+          used,
+          context.config.minTokensToCompact,
+          true,
+        );
+        if (!range) break;
+        const action = await spanAction(
+          context.snapshot.nodes,
+          range,
+          memoryState,
+          context.llm,
+          context.signal,
+          usage,
+          'model-tool',
+          reason,
+          focus,
+        );
+        if (!action) {
+          markUsed(used, context.snapshot.nodes, range);
+          continue;
+        }
+        actions.push(action);
+        markUsed(used, context.snapshot.nodes, range);
+        projectedTokens -= range.tokens - estimateTextTokens(action.summaryText);
+      }
+
+      const result = plan('model-tool', 'Compacted eligible history with primary-model summaries', memoryState);
       result.auxUsage = usage;
-      result.compactSpans.push(action);
-      return { ok: true, message: 'Span compacted.', plan: result };
+      result.compactSpans = actions;
+      result.diagnostics.metrics = {
+        projectedTokens: Math.max(0, projectedTokens),
+        targetTokens: 0,
+      };
+      return { ok: true, message: `Compacted ${actions.length} eligible history span(s).`, plan: result };
     },
   };
 }
@@ -768,8 +779,8 @@ export function createCompactionAlgorithm(): CompactionAlgorithm {
     getTools(config) {
       return config.enableModelTool ? [compactTool()] : [];
     },
-    getSystemGuidance(_config: AlgorithmConfig) {
-      return GUIDANCE;
+    getSystemGuidance(config: AlgorithmConfig) {
+      return config.enableModelTool ? GUIDANCE_WITH_MODEL_TOOL : GUIDANCE_WITHOUT_MODEL_TOOL;
     },
     async onPreStep(input: PreStepInput) {
       const { snapshot, config } = input;
@@ -779,11 +790,115 @@ export function createCompactionAlgorithm(): CompactionAlgorithm {
         config.enableMemoryEnhancement,
         input.incomingUserText,
       );
-      const switched = config.enableTaskBoundaryDetection && input.isNewUserTurn &&
-        taskBoundary(snapshot, input.incomingUserText);
       const incomingSeq = incomingNodeSeq(snapshot, input.incomingUserText);
+      const incomingIndex = incomingSeq === undefined
+        ? -1
+        : snapshot.nodes.findIndex((node) => node.seq === incomingSeq);
       const excludedSeqs = new Set<number>(incomingSeq === undefined ? [] : [incomingSeq]);
       const used = new Set<number>();
+      const taskEligible = (node: SurfaceNode, index: number) =>
+        node.kind !== 'system' &&
+        !isProtectedInjection(node) &&
+        !excludedSeqs.has(node.seq) &&
+        (incomingIndex < 0 || index < incomingIndex);
+      const hasPriorHumanUser = snapshot.nodes.some(
+        (node, index) =>
+          isHumanUser(node) &&
+          node.seq !== incomingSeq &&
+          (incomingIndex < 0 || index < incomingIndex),
+      );
+      const reviewRange = widestSafeRange(
+        snapshot.nodes,
+        taskEligible,
+        used,
+        config.minTokensToCompact,
+      );
+      const reviewCompactableRange = widestSafeRange(
+        snapshot.nodes,
+        taskEligible,
+        used,
+        config.minTokensToCompact,
+        true,
+      );
+      let taskBoundaryReviewed = false;
+      let taskBoundary = false;
+      let taskBoundaryReason = '';
+      const reviewUsage: AuxLlmUsage = { ...EMPTY_AUX_USAGE };
+
+      if (!config.enableTaskBoundaryDetection) {
+        taskBoundaryReason = 'Task-boundary detection is disabled.';
+      } else if (!input.isNewUserTurn || !input.incomingUserText.trim()) {
+        taskBoundaryReason = 'No non-empty new user turn is being reviewed.';
+      } else if (!hasPriorHumanUser) {
+        taskBoundaryReason = 'No prior human user message is available for review.';
+      } else if (!reviewRange) {
+        taskBoundaryReason = `No eligible safe history of at least ${config.minTokensToCompact} tokens exists.`;
+      } else if (!reviewCompactableRange) {
+        taskBoundaryReason = 'The eligible history contains only a compaction checkpoint.';
+      } else {
+        const priorUsers = snapshot.nodes
+          .filter((node, index) =>
+            isHumanUser(node) &&
+            node.seq !== incomingSeq &&
+            (incomingIndex < 0 || index < incomingIndex),
+          )
+          .slice(-8)
+          .map((node) => `[seq ${node.seq}] ${clipReviewExcerpt(node.text)}`)
+          .join('\n');
+        const recentAssistantOutcomes = snapshot.nodes
+          .filter((node, index) =>
+            node.role === 'assistant' &&
+            node.kind !== 'compaction-checkpoint' &&
+            (incomingIndex < 0 || index < incomingIndex),
+          )
+          .slice(-8)
+          .map((node) => `[seq ${node.seq}] ${clipReviewExcerpt(node.text)}`)
+          .join('\n');
+        const reviewResponse = await input.llm.complete({
+          messages: [
+            {
+              role: 'system',
+              content: 'Review whether the incoming user message starts a decoupled or unrelated task, or follows a completed topic whose detailed history should be compacted first. Return compact:false for a continuation, follow-up, debugging request, or correction. Return only strict JSON with the shape {"compact":true|false,"reason":"..."} and no other text.',
+            },
+            {
+              role: 'user',
+              content: [
+                input.memory?.promptSection.trim()
+                  ? `Memory anchors:\n${clipReviewExcerpt(input.memory.promptSection.trim(), 2400)}`
+                  : '',
+                priorUsers ? `Prior human user messages:\n${priorUsers}` : '',
+                recentAssistantOutcomes ? `Recent assistant outcomes:\n${recentAssistantOutcomes}` : '',
+                `Incoming user message:\n${clipReviewExcerpt(input.incomingUserText.trim(), 2400)}`,
+              ].filter(Boolean).join('\n\n'),
+            },
+          ],
+          maxTokens: 128,
+          temperature: 0,
+          purpose: 'classify',
+          reuseConversationPrefix: true,
+        }, input.signal);
+        addUsage(reviewUsage, reviewResponse.usage);
+        taskBoundaryReviewed = true;
+        const fencedJson = reviewResponse.text.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(fencedJson?.[1] ?? reviewResponse.text.trim());
+        } catch (error) {
+          throw new Error('Primary model task-boundary review returned invalid JSON.', { cause: error });
+        }
+        if (
+          typeof parsed !== 'object' ||
+          parsed === null ||
+          Array.isArray(parsed) ||
+          typeof (parsed as { compact?: unknown }).compact !== 'boolean' ||
+          typeof (parsed as { reason?: unknown }).reason !== 'string'
+        ) {
+          throw new Error('Primary model task-boundary review returned an invalid JSON schema.');
+        }
+        taskBoundary = (parsed as { compact: boolean }).compact;
+        taskBoundaryReason = (parsed as { reason: string }).reason;
+      }
+
       const limit = pressureLimit(snapshot, config);
       const pressureCandidate = snapshot.totalTokens >= limit;
       const pressureTarget = Math.floor(limit * 0.8);
@@ -799,24 +914,32 @@ export function createCompactionAlgorithm(): CompactionAlgorithm {
       );
       const economics = estimatePressureEconomics(snapshot, pressureTarget, eligibleTokens);
 
-      const taskResult = switched
-        ? await historyCompactions(
-            snapshot,
-            memoryState,
-            input.llm,
-            input.signal,
-            0,
-            snapshot.totalTokens,
-            'task-boundary',
-            (node) => node.kind !== 'system' && !isProtectedInjection(node) &&
-              !excludedSeqs.has(node.seq),
-            used,
-            Math.max(config.minTokensToCompact, 16_000),
-            'Summarized completed prior-task history at a task boundary',
-          )
-        : { actions: [], projectedTokens: snapshot.totalTokens, auxUsage: { ...EMPTY_AUX_USAGE } };
+      const taskActions: SpanCompactAction[] = [];
+      const taskUsage: AuxLlmUsage = { ...EMPTY_AUX_USAGE };
+      let taskProjectedTokens = snapshot.totalTokens;
+      while (taskBoundary && taskProjectedTokens > 0) {
+        const range = widestSafeRange(snapshot.nodes, taskEligible, used, config.minTokensToCompact, true);
+        if (!range) break;
+        const action = await spanAction(
+          snapshot.nodes,
+          range,
+          memoryState,
+          input.llm,
+          input.signal,
+          taskUsage,
+          'task-boundary',
+          taskBoundaryReason || 'Summarized prior history after primary-model new-message review',
+        );
+        if (!action) {
+          markUsed(used, snapshot.nodes, range);
+          continue;
+        }
+        taskActions.push(action);
+        markUsed(used, snapshot.nodes, range);
+        taskProjectedTokens -= range.tokens - estimateTextTokens(action.summaryText);
+      }
 
-      const pressureResult = !switched && pressureCandidate && economics.worthwhile
+      const pressureResult = !taskBoundary && pressureCandidate && economics.worthwhile
         ? await historyCompactions(
             snapshot,
             memoryState,
@@ -836,9 +959,9 @@ export function createCompactionAlgorithm(): CompactionAlgorithm {
             ),
             'Summarized old completed history before the pressure limit',
           )
-        : { actions: [], projectedTokens: taskResult.projectedTokens, auxUsage: { ...EMPTY_AUX_USAGE } };
+        : { actions: [], projectedTokens: taskProjectedTokens, auxUsage: { ...EMPTY_AUX_USAGE } };
 
-      const compactSpans = [...taskResult.actions, ...pressureResult.actions];
+      const compactSpans = [...taskActions, ...pressureResult.actions];
       const prunes = config.enableToolPruning
         ? selectToolPrunes(snapshot.nodes, config, { currentTurn: snapshot.turn })
         : [];
@@ -856,20 +979,21 @@ export function createCompactionAlgorithm(): CompactionAlgorithm {
           prunedSavings(snapshot.nodes, activePrunes),
       );
       const trigger: CompactionTrigger =
-        switched && pressureResult.actions.length > 0 ? 'hybrid' :
-        switched && taskResult.actions.length > 0 ? 'task-boundary' :
+        taskBoundary && taskActions.length > 0 ? 'task-boundary' :
         pressureResult.actions.length > 0 ? 'pressure' :
         activePrunes.length > 0 ? 'tool-prune' : 'none';
       const result = plan(trigger, 'Cache-stable pruning and primary-model history scheduling', memoryState);
       result.pruneToolResults = activePrunes;
       result.compactSpans = compactSpans;
-      result.auxUsage = combineUsage(taskResult.auxUsage, pressureResult.auxUsage);
+      result.auxUsage = combineUsage(reviewUsage, taskUsage, pressureResult.auxUsage);
       result.diagnostics.metrics = {
         pressureRatio: snapshot.pressureRatio,
         pressureLimitTokens: Number.isFinite(limit) ? limit : snapshot.contextWindow * targetPressure(config),
         pressureTargetTokens: pressureTarget,
         projectedTokens,
-        taskBoundary: switched,
+        taskBoundaryReviewed,
+        taskBoundary,
+        taskBoundaryReason,
         pressureCandidate,
         expectedFutureSteps: economics.expectedFutureSteps,
         estimatedSavings: economics.estimatedSavings,
