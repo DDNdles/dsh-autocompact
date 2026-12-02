@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import de from '../../locale/de.json' with { type: 'json' };
 import en from '../../locale/en.json' with { type: 'json' };
 import es from '../../locale/es.json' with { type: 'json' };
@@ -10,7 +9,6 @@ import ru from '../../locale/ru.json' with { type: 'json' };
 import zh from '../../locale/zh.json' with { type: 'json' };
 import { flattenDictionary } from './locale.js';
 import { rpc } from './rpc.js';
-import { AutocompactSettingsSection } from './settings.js';
 import { UsageDialogBridge } from './usage-bridge.js';
 
 export { RemoteCallError, rpc } from './rpc.js';
@@ -22,12 +20,10 @@ export const inject = ['connection', 'locale', 'slots'];
 
 interface StoreState {
   value?: any;
-  error: string;
-  loading: boolean;
 }
 
 class SessionStatsStore {
-  state: StoreState = { error: '', loading: false };
+  state: StoreState = {};
   private readonly listeners = new Set<(state: StoreState) => void>();
   private controller: AbortController | undefined;
   private refs = 0;
@@ -78,17 +74,12 @@ class SessionStatsStore {
         const result = await rpc(this.ctx, this.sessionId, 'getSessionStats', {}, controller.signal);
         if (controller.signal.aborted) return;
         cursor = typeof result?.cursor === 'number' ? result.cursor : cursor;
-        this.publish({ value: result, error: '', loading: false });
+        this.publish({ value: result });
         const next = await rpc(this.ctx, this.sessionId, 'wait', { cursor }, controller.signal);
         if (controller.signal.aborted) return;
         if (typeof next?.cursor === 'number') cursor = next.cursor;
-      } catch (cause) {
+      } catch {
         if (controller.signal.aborted) return;
-        this.publish({
-          ...this.state,
-          error: cause instanceof Error ? cause.message : String(cause),
-          loading: false,
-        });
         await new Promise<void>((resolve) => {
           const timer = setTimeout(resolve, 2500);
           controller.signal.addEventListener(
@@ -101,20 +92,6 @@ class SessionStatsStore {
           );
         });
       }
-    }
-  }
-
-  async refresh(): Promise<void> {
-    if (!this.sessionId) return;
-    try {
-      const result = await rpc(this.ctx, this.sessionId, 'getSessionStats', {});
-      this.publish({ value: result, error: '', loading: false });
-    } catch (cause) {
-      this.publish({
-        ...this.state,
-        error: cause instanceof Error ? cause.message : String(cause),
-        loading: false,
-      });
     }
   }
 }
@@ -136,10 +113,10 @@ function getStore(ctx: any, sessionId: string): SessionStatsStore {
 }
 
 function useAutocompactStats(ctx: any, sessionId: string) {
-  const [state, setState] = useState<StoreState>({ error: '', loading: Boolean(sessionId) });
+  const [state, setState] = useState<StoreState>({});
   useEffect(() => {
     if (!sessionId) {
-      setState({ error: '', loading: false });
+      setState({});
       return;
     }
     const store = getStore(ctx, sessionId);
@@ -151,42 +128,16 @@ function useAutocompactStats(ctx: any, sessionId: string) {
       store.release();
     };
   }, [ctx, sessionId]);
-  const store = sessionId ? getStore(ctx, sessionId) : undefined;
-  return { ...state, refresh: async () => store?.refresh() };
+  return state;
 }
 
 function ComposerUsageBridgeContainer(props: any) {
   const sessionId = typeof props.sessionId === 'string' ? props.sessionId : '';
   const { value } = useAutocompactStats(props.ctx, sessionId);
-  const showInUsage = value?.settings?.showSavingsPill !== false && value?.settings?.enabled !== false;
-  return (
-    <UsageDialogBridge
-      sessionId={sessionId}
-      session={value?.session}
-      enabled={showInUsage}
-      t={props.t}
-    />
-  );
+  return <UsageDialogBridge sessionId={sessionId} session={value?.session} enabled t={props.t} />;
 }
 
 const CSS = `
-.dac,
-.dac-settings-host {
-  --dac-bg: var(--dsw-alias-bg-base, #141416);
-  --dac-card-bg: var(--dsw-alias-bg-layer-1, #19191d);
-  --dac-surface: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-2, #242429));
-  --dac-surface-hover: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
-  --dac-border: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
-  --dac-text: var(--dsw-alias-label-primary, #f4f4f5);
-  --dac-text-subtle: var(--dsw-alias-label-secondary, #a1a1aa);
-  --dac-success: var(--dsw-alias-state-success-primary, #30a46c);
-  --dac-danger: var(--dsw-alias-state-error-primary, #ef4444);
-  --dac-accent: var(--dsw-alias-state-business-primary, #4d6bfe);
-}
-.dac{color:var(--dac-text);font-family:inherit;font-size:13px;line-height:1.45}
-:where(.dac button,.dac input,.dac select){font:inherit;color:inherit}
-.dac button{cursor:pointer}.dac button:disabled{cursor:default;opacity:.48}
-.dac button:focus-visible,.dac input:focus-visible{outline:2px solid var(--dac-accent);outline-offset:2px}
 .dac-usage-section{margin-top:10px}
 .dac-usage-rule{border-top:.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));margin-bottom:10px}
 .dac-usage-details{color:var(--dsw-alias-label-tertiary,#71717a);display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:6px 16px;margin:0;font-size:12px;line-height:18px}
@@ -194,27 +145,6 @@ const CSS = `
 .dac-usage-details dd{color:var(--dsw-alias-label-secondary,#52525b);font-variant-numeric:tabular-nums;text-align:right}
 .dac-usage-details dd.dac-usage-saved{color:var(--dsw-alias-state-success-primary,#16a34a);font-weight:500}
 [data-dac-pinned-usage="true"]{position-anchor:none !important;position-try-fallbacks:none !important;top:auto !important;right:auto !important;bottom:var(--dac-dialog-bottom,44px) !important;left:var(--dac-dialog-left,12px) !important;max-height:var(--dac-dialog-max-h,calc(100dvh - 64px)) !important}
-.dac-message{padding:9px 11px;border:.5px solid var(--dac-border);border-radius:var(--dsw-radius-md,8px);color:var(--dac-text-subtle);font-size:12.5px}
-.dac-message[data-kind=error]{color:var(--dac-danger);border-color:color-mix(in srgb,var(--dac-danger) 40%,var(--dac-border))}
-.dac-status{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;color:var(--dac-text-subtle)}
-.dac-status[data-state=completed]{color:var(--dac-success)}
-.dac-settings{width:100%;max-width:760px;display:flex;flex-direction:column;gap:14px;color:var(--dac-text)}
-.dac-settings-host{height:auto;overflow:visible;background:transparent;padding-bottom:120px}
-.dac-settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.dac-settings-head h2{margin:0;font-size:18px;font-weight:600;line-height:26px;color:var(--dac-text)}
-.dac-settings-card{border:.5px solid var(--dac-border);border-radius:var(--dsw-radius-xl,12px);background:var(--dac-card-bg);display:flex;flex-direction:column;overflow:visible}
-.dac-settings-section-head{padding:14px 16px 10px;border-bottom:.5px solid var(--dac-border)}
-.dac-settings-section-head h3{margin:0;font-size:14px;font-weight:600;line-height:20px;color:var(--dac-text)}
-.dac-settings-row{display:grid;grid-template-columns:minmax(0,1fr) 260px;align-items:center;gap:20px;padding:14px 16px;border-top:.5px solid var(--dac-border)}
-.dac-settings-row:first-child,.dac-settings-section-head + .dac-settings-row{border-top:0}
-.dac-settings-row-copy{min-width:0}
-.dac-settings-row-label{font-size:14px;font-weight:500;line-height:20px;color:var(--dac-text)}
-.dac-settings-row-control{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;width:100%}
-.dac-switch{position:relative;width:38px;height:22px;padding:2px;border:0;border-radius:9999px;background:var(--dsw-alias-fill-tsp-secondary,rgba(128,128,128,.32));display:inline-flex;align-items:center;transition:background .16s ease}
-.dac-switch.is-checked{background:var(--dsw-alias-brand-primary,var(--dac-accent))}
-.dac-switch-thumb{width:18px;height:18px;border-radius:9999px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.22);transform:translateX(0);transition:transform .16s ease}
-.dac-switch.is-checked .dac-switch-thumb{transform:translateX(16px)}
-@media(max-width:640px){.dac-settings-row{grid-template-columns:1fr;gap:10px}.dac-settings-row-control{justify-content:flex-start}}
 `;
 
 export function apply(ctx: any) {
@@ -263,39 +193,5 @@ export function apply(ctx: any) {
         ),
       ),
     'dsh-autocompact: token usage dialog bridge',
-  );
-
-  // Native DSH Settings section
-  ctx.effect(
-    () =>
-      ctx.slots.inject('settings.section', () =>
-        ctx.slots.register(
-          {
-            name: 'settings.section',
-            id: PLUGIN_ID,
-            order: 28,
-            label: () => t('settings.nav'),
-            locale: NS,
-            inject: () => ({ ctx, t }),
-          },
-          AutocompactSettingsSection,
-        ),
-      ),
-    'dsh-autocompact: settings section',
-  );
-
-  ctx.effect(
-    () =>
-      ctx.slots.inject('settings.section.icon', () =>
-        ctx.slots.register(
-          {
-            name: 'settings.section.icon',
-            id: PLUGIN_ID,
-            locale: NS,
-          },
-          ({ size }: any) => <Sparkles size={size ?? 16} />,
-        ),
-      ),
-    'dsh-autocompact: settings icon',
   );
 }

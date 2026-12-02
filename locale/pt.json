@@ -4,21 +4,9 @@
     "description": "Poda RTK de saídas de ferramentas, ferramenta compact_context para o modelo e revisão de novas mensagens",
     "detail": "docs/DETAIL.md"
   },
-  "loading": "Carregando…",
   "usage": {
     "saved": "Economia automática",
     "breakdown": "Direto / Acumulado",
     "actions": "Compactações / Podas"
-  },
-  "settings": {
-    "nav": "Compactação auto",
-    "title": "Configurações de compactação",
-    "saved": "Salvo",
-    "featuresTitle": "Recursos",
-    "enabled": "Ativar compactação automática",
-    "showPill": "Mostrar economia em Uso de tokens",
-    "rtk": "Poda RTK de saídas de ferramentas",
-    "compactTool": "Ferramenta compact_context para o modelo",
-    "newTaskReview": "Revisão de novas mensagens (compactar em nova tarefa)"
   }
 }

@@ -4,21 +4,9 @@
     "description": "RTK 工具输出剪枝、模型自主 compact_context 压缩工具与新消息任务切换自动压缩，并在 Token 用量详情中展示省流",
     "detail": "docs/DETAIL.zh.md"
   },
-  "loading": "加载中…",
   "usage": {
     "saved": "自动压缩已省",
     "breakdown": "直减 / 复利省",
     "actions": "压缩 / 剪枝"
-  },
-  "settings": {
-    "nav": "自动压缩",
-    "title": "自动压缩设置",
-    "saved": "已保存",
-    "featuresTitle": "核心能力",
-    "enabled": "启用自动压缩",
-    "showPill": "在 Token 用量中展示省流",
-    "rtk": "RTK 工具输出剪枝",
-    "compactTool": "注册给模型的 compact_context 压缩工具",
-    "newTaskReview": "用户新消息审查（判定新任务即压缩）"
   }
 }

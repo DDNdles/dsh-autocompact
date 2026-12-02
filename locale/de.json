@@ -4,21 +4,9 @@
     "description": "RTK-Toolausgabe-Kürzung, compact_context-Tool für das Modell und Aufgabenwechsel-Prüfung bei neuen Nachrichten",
     "detail": "docs/DETAIL.md"
   },
-  "loading": "Wird geladen…",
   "usage": {
     "saved": "Automatisch gespart",
     "breakdown": "Direkt / Kumuliert",
     "actions": "Komprimierungen / Kürzungen"
-  },
-  "settings": {
-    "nav": "Auto-Komprimierung",
-    "title": "Auto-Komprimierung",
-    "saved": "Gespeichert",
-    "featuresTitle": "Funktionen",
-    "enabled": "Automatische Komprimierung aktivieren",
-    "showPill": "Ersparnis in Token-Nutzung anzeigen",
-    "rtk": "RTK-Toolausgabe-Kürzung",
-    "compactTool": "compact_context-Tool für das Modell",
-    "newTaskReview": "Prüfung neuer Nachrichten (bei neuer Aufgabe komprimieren)"
   }
 }

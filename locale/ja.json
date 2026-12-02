@@ -4,21 +4,9 @@
     "description": "RTK ツール出力トリミング、モデル向け compact_context ツール、新規メッセージのタスク切替判定による自動圧縮",
     "detail": "docs/DETAIL.md"
   },
-  "loading": "読み込み中…",
   "usage": {
     "saved": "自動圧縮による節約",
     "breakdown": "直接 / 累積節約",
     "actions": "圧縮 / 剪定回数"
-  },
-  "settings": {
-    "nav": "自動圧縮",
-    "title": "自動圧縮設定",
-    "saved": "保存しました",
-    "featuresTitle": "機能",
-    "enabled": "自動圧縮を有効にする",
-    "showPill": "トークン使用量に節約を表示",
-    "rtk": "RTK ツール出力トリミング",
-    "compactTool": "モデル用 compact_context ツール",
-    "newTaskReview": "新規メッセージ審査（新タスク判定時に圧縮）"
   }
 }

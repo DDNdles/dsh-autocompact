@@ -1,6 +1,6 @@
 {
   "name": "dsh-autocompact",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Minimal context compaction plugin for DeepSeek Harness: RTK tool-output pruning, model compact_context tool, and new-message task-switch compaction",
   "icon": "./icon.svg",
@@ -43,7 +43,6 @@
     "@deepseek-ai/schemastery": ">=3.19.0 <4.0.0"
   },
   "dependencies": {
-    "lucide-react": "0.468.0",
     "zod": "4.4.3"
   },
   "devDependencies": {
@@ -69,8 +68,7 @@
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-chat",
-        "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-settings"
+        "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
   },

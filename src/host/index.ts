@@ -11,7 +11,6 @@ import {
 } from './compact.js';
 import { AutocompactRpcService, type AutocompactRpcResult } from './rpc.js';
 import { SavingsTracker } from './savings.js';
-import { SettingsStore, type AutocompactSettingsPatch } from './settings.js';
 
 export const name = 'dsh-autocompact';
 
@@ -21,18 +20,9 @@ export const Config = Schema.object({
   dataDir: Schema.string().default(''),
 });
 
-function isOwnerOrLocal(peer: unknown): boolean {
-  if (!peer || typeof peer !== 'object') return true;
-  const principal = (peer as any).principal;
-  if (!principal || typeof principal !== 'object') return true;
-  return principal.kind === 'owner';
-}
-
 export async function apply(ctx: any, config: { dataDir?: string } = {}) {
   const dataDir = path.join(config.dataDir || resolveDshHome(), 'dsh-autocompact');
-  const settingsStore = new SettingsStore(dataDir);
   const savings = new SavingsTracker(dataDir);
-  await settingsStore.load();
   await savings.load();
 
   const turnBySession = new Map<string, number>();
@@ -64,7 +54,10 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
       for (let probe = startSeq + 1; probe < limit; probe += 1) {
         const nextEv = session.eventAt(SessionSeq(probe));
         if (nextEv?.type === expectedType && nextEv.surfaceOp?.op === 'replace') {
-          const msg = typeof session.deriveEventMessage === 'function' ? session.deriveEventMessage(nextEv) : nextEv.data?.message ?? nextEv.data;
+          const msg =
+            typeof session.deriveEventMessage === 'function'
+              ? session.deriveEventMessage(nextEv)
+              : nextEv.data?.message ?? nextEv.data;
           if (msg && typeof ctx.tokenMeter?.estimateMessage === 'function') {
             return Number(ctx.tokenMeter.estimateMessage(msg)) || 0;
           }
@@ -89,7 +82,10 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
         if (u && typeof u === 'object') {
           auxTokensSpent += Math.max(
             0,
-            Number(u.inputTokens ?? 0) + Number(u.cacheReadTokens ?? 0) + Number(u.cacheWriteTokens ?? 0) + Number(u.outputTokens ?? 0),
+            Number(u.inputTokens ?? 0) +
+              Number(u.cacheReadTokens ?? 0) +
+              Number(u.cacheWriteTokens ?? 0) +
+              Number(u.outputTokens ?? 0),
           );
         }
         compactionCount += 1;
@@ -142,7 +138,7 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     });
   });
 
-  // Feature 2: Register model-facing `compact_context` tool
+  // 2. Register model-facing `compact_context` tool
   ctx.effect(
     () =>
       ctx.tools.register({
@@ -175,10 +171,6 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
           },
         },
         async execute(args: Record<string, unknown>, exec: any) {
-          const settings = settingsStore.get();
-          if (!settings.enabled || !settings.enableCompactTool) {
-            return { ok: false, message: 'compact_context is disabled in settings.' };
-          }
           const agent = exec?.agent;
           const sessionId = String(agent?.session?.id ?? '');
           if (!agent || !sessionId) {
@@ -223,12 +215,11 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     'dsh-autocompact: compact_context tool',
   );
 
-  // Features 1 & 3: Pre-step RTK tool pruning + new-user-message new-task review & compaction
+  // 1 & 3. Pre-step RTK tool pruning + new-user-message new-task review & compaction
   ctx.on('agent/pre-step', async (payload: any, next: () => Promise<any>) => {
-    const settings = settingsStore.get();
     const agent = payload?.agent;
     const sessionId = String(agent?.session?.id ?? '');
-    if (!settings.enabled || !agent || !sessionId || payload?.signal?.aborted || busySessions.has(sessionId)) {
+    if (!agent || !sessionId || payload?.signal?.aborted || busySessions.has(sessionId)) {
       return next();
     }
 
@@ -251,25 +242,23 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
       const { nodes } = inspectSurface(ctx, agent.session, turn);
 
       // 1. RTK tool output pruning
-      if (settings.enableRtk) {
-        const pruned = applyRtkPrunes(ctx, agent, nodes, turn);
-        for (const item of pruned.applied) {
-          savings.recordReduction({
-            sessionId,
-            kind: 'prune',
-            shadowedTokens: item.shadowedTokens,
-            replacementTokens: item.replacementTokens,
-          });
-        }
-        if (pruned.applied.length > 0) {
-          ctx.logger?.info?.(
-            `[dsh-autocompact] rtk pruned ${pruned.applied.length} tool result(s), freed ${pruned.totalReducedTokens} tokens`,
-          );
-        }
+      const pruned = applyRtkPrunes(ctx, agent, nodes, turn);
+      for (const item of pruned.applied) {
+        savings.recordReduction({
+          sessionId,
+          kind: 'prune',
+          shadowedTokens: item.shadowedTokens,
+          replacementTokens: item.replacementTokens,
+        });
+      }
+      if (pruned.applied.length > 0) {
+        ctx.logger?.info?.(
+          `[dsh-autocompact] rtk pruned ${pruned.applied.length} tool result(s), freed ${pruned.totalReducedTokens} tokens`,
+        );
       }
 
       // 3. New user message -> primary model reviews whether it is a new task -> compact if true
-      if (settings.enableNewTaskReview && step === 1 && incomingUserText) {
+      if (step === 1 && incomingUserText) {
         const refreshed = inspectSurface(ctx, agent.session, turn).nodes;
         const review = await reviewIsNewTask(ctx, agent, refreshed, turn, incomingUserText, payload.signal);
         if (review.usage.inputTokens + review.usage.outputTokens > 0) {
@@ -321,12 +310,11 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
     }
   });
 
-  // Host <-> Client RPC
+  // Read-only RPC for native Token Usage dialog
   const rpcHandler = async (
     endpoint: string,
     payload: Record<string, unknown>,
     signal: AbortSignal,
-    peer?: unknown,
   ): Promise<AutocompactRpcResult> => {
     try {
       const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId : '';
@@ -342,7 +330,6 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
               cursor: savings.getCursor(),
               session: savings.getSessionSnapshot(sessionId),
               global: savings.getGlobalSummary(),
-              settings: settingsStore.get(),
             },
           };
         }
@@ -351,16 +338,6 @@ export async function apply(ctx: any, config: { dataDir?: string } = {}) {
             ok: true,
             value: { cursor: savings.getCursor(), global: savings.getGlobalSummary() },
           };
-        case 'getSettings':
-          return { ok: true, value: settingsStore.get() };
-        case 'updateSettings': {
-          if (!isOwnerOrLocal(peer)) {
-            return { ok: false, error: { code: 'autocompact/unauthorized', message: 'Only the owner can update settings.' } };
-          }
-          const patch = (payload?.patch ?? payload) as AutocompactSettingsPatch;
-          const updated = await settingsStore.update(patch);
-          return { ok: true, value: updated };
-        }
         case 'wait': {
           const nextCursor = await savings.waitForChange(Number(payload?.cursor ?? 0), signal);
           return { ok: true, value: { cursor: nextCursor } };

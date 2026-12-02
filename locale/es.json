@@ -4,21 +4,9 @@
     "description": "Recorte RTK de salidas de herramientas, herramienta compact_context para el modelo y revisión de nuevos mensajes",
     "detail": "docs/DETAIL.md"
   },
-  "loading": "Cargando…",
   "usage": {
     "saved": "Ahorro automático",
     "breakdown": "Directo / Acumulado",
     "actions": "Compresiones / Recortes"
-  },
-  "settings": {
-    "nav": "Compresión automática",
-    "title": "Ajustes de compresión automática",
-    "saved": "Guardado",
-    "featuresTitle": "Funciones",
-    "enabled": "Activar compresión automática",
-    "showPill": "Mostrar ahorro en Uso de tokens",
-    "rtk": "Recorte RTK de salidas de herramientas",
-    "compactTool": "Herramienta compact_context para el modelo",
-    "newTaskReview": "Revisión de nuevos mensajes (comprimir si es nueva tarea)"
   }
 }

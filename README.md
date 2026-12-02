@@ -18,19 +18,19 @@
   <a href="#核心能力">01 核心能力</a> &nbsp;&nbsp;
   <a href="#工作原理">02 工作原理</a> &nbsp;&nbsp;
   <a href="#安装与使用">03 安装与使用</a> &nbsp;&nbsp;
-  <a href="#界面与设置">04 界面与设置</a> &nbsp;&nbsp;
+  <a href="#用量集成">04 用量集成</a> &nbsp;&nbsp;
   <a href="#仓库结构">05 仓库结构</a>
 </p>
 </div>
 
-面向 **DeepSeek Harness (DSH)** 的**极简上下文压缩插件**（`v0.4.0`）。不造复杂启发式算法、不劫持内置 `/compact` 与溢出压缩、不向 System Prompt 注入额外冗余指引，只做三件直接有效的事：
+面向 **DeepSeek Harness (DSH)** 的**极简上下文压缩插件**（`v0.4.1`）。零配置、无冗余设置页、不劫持内置 `/compact` 与溢出压缩、不向 System Prompt 注入额外指令，只做三件直接有效的事：
 
 1. **RTK 工具输出剪枝**
 2. **注册给模型的 `compact_context` 压缩工具**
 3. **用户新消息主模型审查（判定为新任务即压缩）**
 
 <p align="center">
-  <img alt="自动上下文压缩界面预览" src="docs/preview.zh.svg" width="100%" />
+  <img alt="原生 Token 用量省流集成预览" src="docs/preview.zh.svg" width="100%" />
 </p>
 
 <img alt="01" src=".github/assets/route-01.svg" width="100%" />
@@ -75,23 +75,23 @@ npm pack --pack-destination ~/.dsh/plugin-cache
 **Desktop 客户端安装**
 
 ```powershell
-dsh plugin --profile desktop add "file:$env:USERPROFILE\.dsh\plugin-cache\dsh-autocompact-0.4.0.tgz"
+dsh plugin --profile desktop add "file:$env:USERPROFILE\.dsh\plugin-cache\dsh-autocompact-0.4.1.tgz"
 ```
 
 **CLI / Web Profile 安装**
 
 ```bash
-dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.4.0.tgz
+dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.4.1.tgz
 ```
 
-重启客户端后生效。
+重启客户端即开即用，启停直接通过 DSH 原生插件管理控制。
 
 <img alt="04" src=".github/assets/route-04.svg" width="100%" />
 
-## 界面与设置
+## 用量集成
 
-- **设置 → 自动压缩**：极简原生设置页，仅保留总开关、「Token 用量」省流展示开关以及 3 项核心能力开关（RTK 剪枝 / `compact_context` 工具 / 新消息新任务审查）。
-- **底部「Token 用量」浮层**：零侵入融入原生 Token 用量详情，展示本会话净省 Token、直减/复利分解及压缩/剪枝次数。
+- **零额外界面**：不增加设置页、顶部胶囊或右侧边栏。
+- **原生「Token 用量」浮层**：仅通过轻量无头桥接将本会话自动压缩已省 Token、直减/复利分解及压缩/剪枝次数融入底部原生「Token 用量」详情（支持 8 门 DSH 界面语言）。
 
 <img alt="05" src=".github/assets/route-05.svg" width="100%" />
 
@@ -101,16 +101,14 @@ dsh plugin --profile web add ~/.dsh/plugin-cache/dsh-autocompact-0.4.0.tgz
 dsh-autocompact/
 ├── src/
 │   ├── host/
-│   │   ├── index.ts              # Cordis 插件入口（注册 compact_context、pre-step 钩子与 RPC）
+│   │   ├── index.ts              # Cordis 插件入口（注册 compact_context、pre-step 钩子与只读 RPC）
 │   │   ├── rtk.ts                # RTK 单次工具输出剪枝
 │   │   ├── compact.ts            # 新消息审查（newTask）与主模型摘要压缩写入
-│   │   ├── settings.ts           # 极简配置持久化
 │   │   ├── savings.ts            # 会话与全局省流统计
-│   │   ├── rpc.ts                # Typert RPC 服务
+│   │   ├── rpc.ts                # 只读 Typert RPC 服务
 │   │   └── dsh.d.ts              # DSH 宿主类型声明
 │   └── client/
-│       ├── index.tsx             # 客户端插件入口（样式、locale、插槽注册）
-│       ├── settings.tsx          # 原生极简设置页
+│       ├── index.tsx             # 极简客户端入口（locale + Token 用量桥接）
 │       ├── usage-bridge.tsx      # 原生「Token 用量」省流注入桥接
 │       ├── rpc.ts                # 客户端 RPC 调用封装
 │       └── locale.ts             # 多语工具

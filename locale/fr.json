@@ -4,21 +4,9 @@
     "description": "Élagage RTK des sorties d'outils, outil compact_context pour le modèle et revue des nouveaux messages",
     "detail": "docs/DETAIL.md"
   },
-  "loading": "Chargement…",
   "usage": {
     "saved": "Économisé (auto)",
     "breakdown": "Direct / Cumulé",
     "actions": "Compressions / Élagages"
-  },
-  "settings": {
-    "nav": "Compression auto",
-    "title": "Paramètres de compression automatique",
-    "saved": "Enregistré",
-    "featuresTitle": "Fonctionnalités",
-    "enabled": "Activer la compression automatique",
-    "showPill": "Afficher les économies dans Utilisation des tokens",
-    "rtk": "Élagage RTK des sorties d'outils",
-    "compactTool": "Outil compact_context pour le modèle",
-    "newTaskReview": "Revue des nouveaux messages (compresser si nouvelle tâche)"
   }
 }

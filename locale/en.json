@@ -4,21 +4,9 @@
     "description": "RTK tool-output pruning, model-callable compact_context tool, and new-message task-switch compaction with native Token Usage savings display",
     "detail": "docs/DETAIL.md"
   },
-  "loading": "Loading…",
   "usage": {
     "saved": "Auto-compact saved",
     "breakdown": "Direct / Compounded",
     "actions": "Compactions / Prunes"
-  },
-  "settings": {
-    "nav": "Auto Compact",
-    "title": "Auto Compact Settings",
-    "saved": "Saved",
-    "featuresTitle": "Features",
-    "enabled": "Enable auto-compaction",
-    "showPill": "Show savings in Token Usage",
-    "rtk": "RTK tool-output pruning",
-    "compactTool": "Model compact_context tool",
-    "newTaskReview": "New-message review (compact on new task)"
   }
 }
