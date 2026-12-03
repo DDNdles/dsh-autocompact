@@ -1,32 +1,21 @@
 /**
  * Reversible, cache-aware context paging with extractive query-time recall.
  *
- * Long tool outputs and cold conversation pages remain available verbatim in
- * the session archive. The live transcript carries bounded excerpts and is
- * rewritten only at natural cache-expiry/task boundaries or near the drift
- * limit. Relevant archived lines are inserted beside the final user query.
+ * Original tool results and cold pages remain in a per-session archive.
+ * Log reduction happens on ingress. Paging is reserved for idle cache
+ * boundaries or pressure near the drift limit.
  */
 
-import { estimateMessagesTokens, estimateTokens } from '../lib/llm.mjs';
+import { estimateTokens } from '../lib/llm.mjs';
+import { compactCandidateToolOutput, extractCandidateEvidence } from '../lib/candidate-context.mjs';
 import {
-  candidateToolArchiveChars,
-  extractCandidateEvidence,
-  makeCandidateToolExcerpt,
-} from '../lib/candidate-context.mjs';
-
-const TTL_COMPACT_TOKENS = 120_000;
-const TASK_COMPACT_TOKENS = 180_000;
-const DRIFT_GUARD_TOKENS = 480_000;
-const TOOL_COMPACT_START_TOKENS = 120_000;
-const COMFORT_WINDOW_TOKENS = 120_000;
-const COMFORT_HOT_RATIO = 0.48;
-const LONG_HOT_TOKENS = 72_000;
-const EVIDENCE_MAX_CHARS = 20_000;
-const EVIDENCE_MAX_PASSAGES = 36;
-
-function stripAnsi(text) {
-  return String(text || '').replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
-}
+  CANDIDATE_COMFORT_TOKENS,
+  canTrimIdleTask,
+  candidatePagingReason,
+  candidateRecallBudget,
+  estimateCandidateText,
+  selectCandidatePage,
+} from '../lib/candidate-policy.mjs';
 
 function addArchivePage(session, page) {
   page.id = `P${++session.pageSeq}`;
@@ -38,16 +27,27 @@ function addArchivePage(session, page) {
   return page;
 }
 
-function messageTokenCount(message) {
-  return estimateMessagesTokens([message]);
+function pricedMessage(message, turnIndex) {
+  const text = typeof message.content === 'string' ? message.content : JSON.stringify(message.content ?? '');
+  const calls = message.tool_calls ? JSON.stringify(message.tool_calls) : '';
+  return {
+    ...message,
+    _meta: {
+      turnIndex,
+      tokens: 6 + estimateCandidateText(text) + estimateCandidateText(calls),
+      nominalTokens: 6 + estimateTokens(text) + estimateTokens(calls),
+      safeBefore: message.role !== 'tool',
+      safeAfter: !message.tool_calls?.length,
+    },
+  };
 }
 
 function cleanMessages(messages) {
   return messages.map(({ _meta, ...message }) => message);
 }
 
-function countRawTurn(session, messages) {
-  session.rawTokens += estimateMessagesTokens(messages);
+function nominalHistoryTokens(session) {
+  return session.messages.reduce((total, message) => total + message._meta.nominalTokens, 0);
 }
 
 function archiveColdMessages(session, cold) {
@@ -75,67 +75,58 @@ function archiveColdMessages(session, cold) {
   });
 }
 
-function compactColdPrefix(session, activeTokens) {
-  const hotTarget =
-    session.rawTokens <= COMFORT_WINDOW_TOKENS
-      ? Math.max(20_000, Math.ceil(session.rawTokens * COMFORT_HOT_RATIO))
-      : LONG_HOT_TOKENS;
+function compactColdPrefix(session, reason) {
+  const range = reason === 'task-boundary'
+    ? { start: 0, end: session.messages.length }
+    : selectCandidatePage(session.messages.map((message) => message._meta), reason, session.meta.driftLimit);
+  if (!range) return false;
 
-  if (activeTokens <= hotTarget + 8_000) return false;
-
-  let hotTokens = 0;
-  let splitIndex = session.messages.length;
-  for (let i = session.messages.length - 1; i >= 0; i--) {
-    const message = session.messages[i];
-    const tokens = messageTokenCount(message);
-    if (hotTokens >= hotTarget && i < session.messages.length - 2) break;
-    hotTokens += tokens;
-    splitIndex = i;
-  }
-
-  if (session.messages[splitIndex]?.role === 'tool') splitIndex -= 1;
-  if (splitIndex <= 0) return false;
-
-  const cold = session.messages.slice(0, splitIndex);
-  const hot = session.messages.slice(splitIndex);
-  if (estimateMessagesTokens(cold) < 12_000) return false;
-
-  const page = archiveColdMessages(session, cold);
+  const page = archiveColdMessages(session, session.messages.slice(range.start, range.end));
   if (!page) return false;
 
-  const capsule = {
+  const capsule = pricedMessage({
     role: 'user',
     content:
       `[ARCHIVED HISTORY ${page.id} | turns ${page.startTurn}-${page.endTurn}]\n` +
-      'Earlier conversation is retained verbatim in the reversible archive. ' +
-      'Relevant exact excerpts will be supplied with the next query.',
-    _meta: { isCapsule: true, turnIndex: page.endTurn },
-  };
+      'Relevant excerpts from this earlier conversation may appear with a later question.',
+  }, page.endTurn);
+  capsule._meta.isCapsule = true;
 
-  session.messages = [capsule, ...hot];
+  session.messages.splice(range.start, range.end - range.start, capsule);
   session.stats.compactions += 1;
   return true;
 }
 
-function shouldCompact(session, turn, activeTokens) {
-  return (
-    activeTokens >= DRIFT_GUARD_TOKENS ||
-    (Boolean(turn.ttlExpiredBeforeStep) && activeTokens >= TTL_COMPACT_TOKENS) ||
-    (Boolean(turn.taskBoundary) && activeTokens >= TASK_COMPACT_TOKENS)
-  );
+function activePromptTokens(session) {
+  return session.messages.reduce((total, message) => total + message._meta.tokens, 0);
 }
 
-function renderEvidence(queryText, archive) {
-  return extractCandidateEvidence(queryText, archive, {
-    maxChars: EVIDENCE_MAX_CHARS,
-    maxPassages: EVIDENCE_MAX_PASSAGES,
-  });
+function fitHistory(session, { cacheCold = false, idleTask = false, pendingTokens = 0 } = {}) {
+  const driftLimit = session.meta.driftLimit;
+  let active = activePromptTokens(session);
+  if (cacheCold && candidatePagingReason(active + pendingTokens, false, driftLimit) !== 'pressure') {
+    const nominal = nominalHistoryTokens(session);
+    if (candidatePagingReason(nominal, true, driftLimit) === 'cache-idle') {
+      compactColdPrefix(session, 'cache-idle');
+      active = activePromptTokens(session);
+    } else if (idleTask && canTrimIdleTask(nominal, session.stepsSinceExpiry)) {
+      // A long stretch of cached requests makes retaining every completed task
+      // expensive even at 50:1. Only a known idle boundary permits this trim.
+      compactColdPrefix(session, 'idle-task');
+      active = activePromptTokens(session);
+    }
+  }
+  while (candidatePagingReason(active + pendingTokens, false, driftLimit) === 'pressure' &&
+         compactColdPrefix(session, 'pressure')) {
+    active = activePromptTokens(session);
+  }
+  return active;
 }
 
 export default {
   name: 'candidate',
   description:
-    'Reversible TTL-paged history with bounded tool excerpts and extractive query-time recall.',
+    'Reversible history paging with ingress log reduction and extractive query-time recall.',
 
   createSession(meta) {
     return {
@@ -144,7 +135,8 @@ export default {
       archive: [],
       pageSeq: 0,
       turnIndex: 0,
-      rawTokens: 0,
+      admittedTokens: 0,
+      stepsSinceExpiry: 0,
       stats: {
         compactions: 0,
         archivedPages: 0,
@@ -158,56 +150,38 @@ export default {
 
   async onTurn(session, turn) {
     const turnIndex = session.turnIndex++;
+    const push = (message) => {
+      const priced = pricedMessage(message, turnIndex);
+      session.admittedTokens += priced._meta.nominalTokens;
+      session.messages.push(priced);
+    };
 
     if (turn.kind === 'user' || turn.kind === 'assistant') {
-      const message = {
-        role: turn.kind,
-        content: turn.content,
-        _meta: { turnIndex },
-      };
-      countRawTurn(session, [message]);
-      session.messages.push(message);
+      // A declared new task has no live suffix to reprice. Its short archive
+      // checkpoint is the only warm-cache miss caused by retiring completed work.
+      if (turn.kind === 'user' && turn.taskBoundary &&
+          session.admittedTokens >= CANDIDATE_COMFORT_TOKENS && nominalHistoryTokens(session) >= 20_000) {
+        compactColdPrefix(session, 'task-boundary');
+      }
+      push({ role: turn.kind, content: turn.content });
     } else if (turn.kind === 'tool') {
-      const callId = turn.callId || `call_${session.messages.length + 1}`;
+      const callId = turn.callId || `call_${turnIndex + 1}`;
       const toolName = turn.toolName || 'tool';
       const toolArgs = turn.toolArgs || {};
       const rawOutput = turn.toolOutput || '';
-      const rawMessages = [
-        { role: 'assistant', content: turn.assistantPrelude || '' },
-        { role: 'tool', content: rawOutput },
-      ];
-      if (turn.assistantReply) {
-        rawMessages.push({ role: 'assistant', content: turn.assistantReply });
-      }
-      countRawTurn(session, rawMessages);
-
-      let output = rawOutput;
-      let archivePage = null;
-      if (
-        rawOutput.length > candidateToolArchiveChars &&
-        session.rawTokens > TOOL_COMPACT_START_TOKENS
-      ) {
-        const pageId = `P${session.pageSeq + 1}`;
-        const excerptText = makeCandidateToolExcerpt(rawOutput);
-        const excerpt = `${excerptText}\n[Full tool output archived verbatim as ${pageId}.]`;
-        if (excerpt.length < rawOutput.length) {
-          archivePage = addArchivePage(session, {
-            kind: 'tool_output',
-            startTurn: turnIndex,
-            endTurn: turnIndex,
-            source: `${toolName}${toolArgs.path ? ` ${toolArgs.path}` : ''}`,
-            text: rawOutput,
-          });
-          output = `${excerptText}\n[Full tool output archived verbatim as ${archivePage.id}.]`;
-          session.stats.toolOutputArchives += 1;
-        } else {
-          output = stripAnsi(rawOutput);
-        }
-      } else {
-        output = stripAnsi(rawOutput);
+      const reduced = compactCandidateToolOutput({
+        toolName,
+        toolArgs,
+        text: rawOutput,
+        isError: turn.isError,
+        archiveId: `P${session.pageSeq + 1}`,
+      });
+      if (reduced) {
+        addArchivePage(session, { kind: `tool_output:${toolName}`, startTurn: turnIndex, endTurn: turnIndex, text: rawOutput });
+        session.stats.toolOutputArchives += 1;
       }
 
-      session.messages.push({
+      push({
         role: 'assistant',
         content: turn.assistantPrelude || '',
         tool_calls: [
@@ -220,40 +194,33 @@ export default {
             },
           },
         ],
-        _meta: { turnIndex },
       });
-      session.messages.push({
+      push({
         role: 'tool',
         tool_call_id: callId,
-        content: output,
-        _meta: {
-          turnIndex,
-          toolName,
-          filePath: toolArgs.path || '',
-          archivePageId: archivePage?.id || '',
-        },
+        content: reduced?.text ?? rawOutput,
       });
       if (turn.assistantReply) {
-        session.messages.push({
-          role: 'assistant',
-          content: turn.assistantReply,
-          _meta: { turnIndex },
-        });
+        push({ role: 'assistant', content: turn.assistantReply });
       }
     }
 
-    const activeTokens = estimateMessagesTokens(session.messages);
-    if (shouldCompact(session, turn, activeTokens)) {
-      compactColdPrefix(session, activeTokens);
-    }
-
+    fitHistory(session, {
+      cacheCold: Boolean(turn.ttlExpiredBeforeStep),
+      idleTask: Boolean(turn.taskBoundary),
+    });
+    if (turn.ttlExpiredBeforeStep) session.stepsSinceExpiry = 0;
+    if (turn.kind === 'user' || turn.kind === 'tool') session.stepsSinceExpiry += 1;
     return cleanMessages(session.messages);
   },
 
   async prepareInference(session, queryText) {
-    const evidence = renderEvidence(queryText, session.archive);
+    const queryTokens = 12 + estimateCandidateText(queryText);
+    const active = fitHistory(session, { pendingTokens: queryTokens });
+    const maxChars = candidateRecallBudget(active + queryTokens, 20_000, session.meta.driftLimit);
+    const evidence = extractCandidateEvidence(queryText, session.archive, { maxChars });
     if (evidence) {
-      session.stats.retrievalPassages = evidence.split(/\n\n(?=\[P\d+)/).length - 1;
+      session.stats.retrievalPassages = evidence.match(/^\[P\d+ /gm)?.length ?? 0;
       session.stats.retrievalTokens = estimateTokens(evidence);
     }
 

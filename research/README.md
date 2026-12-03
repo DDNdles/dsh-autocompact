@@ -38,6 +38,19 @@ node research/bench/runner.mjs --engines raw,dsh_native,baseline_v1 --profile qu
 node research/bench/runner.mjs --engines raw,dsh_native,baseline_v1,candidate --profile full --concurrency 2 --verbose --tag full-eval
 ```
 
+## Candidate in DSH
+
+The candidate reduces repeated shell output before the next request. It preserves direct file reads, source and search output, diagnostics, and unique results. Reduced results retain their tool-call IDs, while their original text stays in the session log and can be read with `read_candidate_archive`.
+
+The DSH plugin uses provider prompt usage to calibrate its local token estimate. It preserves the warm prefix during routine steps and pages older, complete message groups at cache expiry or near the 512K limit. Relevant archived excerpts can accompany a new user query. The offline engine can also use explicit task boundaries supplied by the trajectory.
+
+```bash
+node --test research/tests/candidate-context.test.mjs research/tests/candidate-dsh.test.mjs
+node research/bench/runner.mjs --engines candidate --profile quick --concurrency 2 --verbose --tag cand-tb41-opt-quick
+```
+
+The quick runner uses simulated replay input costs and live completion usage. Harbor trial reports use provider usage across the actual DSH trajectories.
+
 ## Engine Contract (`research/engines/<name>.mjs`)
 
 Any engine exports an object with:

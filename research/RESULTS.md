@@ -2,7 +2,24 @@
 
 Date: 2026-12-03
 
-## Candidate Architecture
+## Round 2 Candidate
+
+The [16-item quick run](results/cand-tb41-opt-quick.json) used `USTC/deepseek-flash`. It scored 100% in all five suites, including all five items with raw context above 512K. The replay had zero steps above 512K and zero premature collapses. Another run during development reproduced the historical LoCoMo name-mismatch miss on an uncompressed item.
+
+| Metric | Round 1 candidate | Round 2 candidate |
+| --- | ---: | ---: |
+| 50:1 replay USD with live completions | $1.1303 | $1.0726 |
+| 10:1 KV equivalent | 16.013M | 13.256M |
+| Composite using the saved `raw` reference | 91.9 | 97.2 |
+| Simulated cache hit | 95.15% | 93.16% |
+| Peak replay context | 197,713 | 228,030 |
+| Peak live request | 149,105 | 175,538 |
+
+The runs cover the same item IDs. The Round 2 standalone composite is 89.3. With `raw` from [the saved head-to-head run](results/final-quick.json), Round 2 saves 39.0% at 50:1 and 39.4% at 10:1. Six simulated warm prefix breaks came from explicit task boundaries.
+
+The [Round 1 Docker logs](results/tb41-docker/round1-tb41-3engines/REPORT.md) exposed same-step recall after every tool excerpt and a gap between the local meter and provider prompt usage. An offline replay of the new DSH hook covered 486 pre-steps in eight candidate sessions. It kept the previous prefix intact, produced no automatic recalls or plugin errors, and packed seven shell results in the longest trial. Docker Round 2 will measure task outcomes and end-to-end provider usage.
+
+## Round 1 Candidate Architecture
 
 `candidate.mjs` implements reversible, TTL-aligned paging with query-time extractive recall.
 
