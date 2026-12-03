@@ -1,0 +1,2679 @@
+{
+  "tag": "post-dsh-quick",
+  "profile": "quick",
+  "suites": [
+    "coding_agent",
+    "ruler",
+    "longmemeval",
+    "locomo",
+    "mrcr"
+  ],
+  "summaries": [
+    {
+      "engine": "baseline_v1",
+      "itemCount": 16,
+      "macroQuality": 1,
+      "microQuality": 1,
+      "driftQuality": 1,
+      "suiteAvg": {
+        "coding_agent": 1,
+        "ruler": 1,
+        "longmemeval": 1,
+        "locomo": 1,
+        "mrcr": 1
+      },
+      "totalRealUsd": 1.335442305,
+      "realUsdSavings": 0,
+      "totalStdKvEquiv": 17832559.5,
+      "stdKvSavings": 0,
+      "rawTokenReduction": 0.3035759891165587,
+      "avgSimCacheHit": 0.9441967374723407,
+      "peakActiveTokens": 273596,
+      "totalStepsOver512k": 0,
+      "totalPrefixBreaks": 2,
+      "totalPrematureCollapse": 0,
+      "totalSyncEngineMs": 0,
+      "totalAsyncEngineMs": 85310,
+      "avgMainLatencyMs": 7159.4375,
+      "totalToolHops": 15,
+      "scoreBreakdown": {
+        "qualityPts": 55,
+        "costPts": 10,
+        "driftGuardPts": 10,
+        "comfortPts": 9.441967374723406,
+        "latencyPts": 5,
+        "compositeScore": 89.4419673747234
+      }
+    },
+    {
+      "engine": "candidate",
+      "itemCount": 16,
+      "macroQuality": 0.9,
+      "microQuality": 0.9375,
+      "driftQuality": 1,
+      "suiteAvg": {
+        "coding_agent": 1,
+        "ruler": 1,
+        "longmemeval": 1,
+        "locomo": 0.5,
+        "mrcr": 1
+      },
+      "totalRealUsd": 1.1303753729999995,
+      "realUsdSavings": 0,
+      "totalStdKvEquiv": 16012827.100000001,
+      "stdKvSavings": 0,
+      "rawTokenReduction": 0.32917144654722946,
+      "avgSimCacheHit": 0.9515183428724726,
+      "peakActiveTokens": 197672,
+      "totalStepsOver512k": 0,
+      "totalPrefixBreaks": 0,
+      "totalPrematureCollapse": 0,
+      "totalSyncEngineMs": 0,
+      "totalAsyncEngineMs": 0,
+      "avgMainLatencyMs": 3520.75,
+      "totalToolHops": 0,
+      "scoreBreakdown": {
+        "qualityPts": 51.15,
+        "costPts": 10,
+        "driftGuardPts": 10,
+        "comfortPts": 9.515183428724725,
+        "latencyPts": 5,
+        "compositeScore": 85.66518342872473
+      }
+    }
+  ],
+  "results": {
+    "baseline_v1": {
+      "summary": {
+        "engine": "baseline_v1",
+        "itemCount": 16,
+        "macroQuality": 1,
+        "microQuality": 1,
+        "driftQuality": 1,
+        "suiteAvg": {
+          "coding_agent": 1,
+          "ruler": 1,
+          "longmemeval": 1,
+          "locomo": 1,
+          "mrcr": 1
+        },
+        "totalRealUsd": 1.335442305,
+        "realUsdSavings": 0,
+        "totalStdKvEquiv": 17832559.5,
+        "stdKvSavings": 0,
+        "rawTokenReduction": 0.3035759891165587,
+        "avgSimCacheHit": 0.9441967374723407,
+        "peakActiveTokens": 273596,
+        "totalStepsOver512k": 0,
+        "totalPrefixBreaks": 2,
+        "totalPrematureCollapse": 0,
+        "totalSyncEngineMs": 0,
+        "totalAsyncEngineMs": 85310,
+        "avgMainLatencyMs": 7159.4375,
+        "totalToolHops": 15,
+        "scoreBreakdown": {
+          "qualityPts": 55,
+          "costPts": 10,
+          "driftGuardPts": 10,
+          "comfortPts": 9.441967374723406,
+          "latencyPts": 5,
+          "compositeScore": 89.4419673747234
+        }
+      },
+      "records": [
+        {
+          "id": "coding-medium-48k",
+          "suite": "coding_agent",
+          "subtask": "medium-48k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "1. 48291 2. 9f3a1c8e 3. GATEWAY_LEASE_MS=14500 4. ERR_QUORUM_STALE_774 5. --strict-epoch-verify One caveat before you open the PR: items 1–",
+          "trajectory": {
+            "stepCount": 9,
+            "peakRawTokens": 33028,
+            "peakActiveTokens": 26346,
+            "finalRawTokens": 33028,
+            "finalActiveTokens": 26346,
+            "totalRawTokens": 167085,
+            "totalActiveTokens": 140556,
+            "totalSimCached": 114210,
+            "totalSimUncached": 26346,
+            "simCacheHitRate": 0.8125586954665756,
+            "simRealUsd": 0.0042945299999999995,
+            "simStdKvEquiv": 37767,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 31472,
+              "cachedTokens": 31424,
+              "uncachedTokens": 48,
+              "completionTokens": 587,
+              "reasoningTokens": 414,
+              "latencyMs": 5334
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.00464673,
+          "totalStdKvEquiv": 40115,
+          "realApiCacheHitRate": 0.9984748347737672,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 5334,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 2,
+            "l1Supersedes": 0,
+            "recalls": 0,
+            "llmSummaryCalls": 0
+          }
+        },
+        {
+          "id": "coding-multi-140k",
+          "suite": "coding_agent",
+          "subtask": "multi-task-140k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 2,
+          "answerPreview": "1. Internal RPC listen port: 51904 2. Baseline rollback commit SHA: 4b7d2e0a 3. Required runtime env variable: COMPACT_WATERMARK_KB=6144 4. ",
+          "trajectory": {
+            "stepCount": 22,
+            "peakRawTokens": 146082,
+            "peakActiveTokens": 120932,
+            "finalRawTokens": 146082,
+            "finalActiveTokens": 120932,
+            "totalRawTokens": 1754718,
+            "totalActiveTokens": 1488897,
+            "totalSimCached": 1307824,
+            "totalSimUncached": 181073,
+            "simCacheHitRate": 0.8783844685025224,
+            "simRealUsd": 0.031084422000000004,
+            "simStdKvEquiv": 311855.4,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 2,
+              "promptTokens": 286047,
+              "cachedTokens": 285760,
+              "uncachedTokens": 287,
+              "completionTokens": 988,
+              "reasoningTokens": 698,
+              "latencyMs": 10787
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.031677222000000005,
+          "totalStdKvEquiv": 315807.4,
+          "realApiCacheHitRate": 0.9989966683796718,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 10787,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 4,
+            "l1Supersedes": 0,
+            "recalls": 2,
+            "llmSummaryCalls": 0
+          }
+        },
+        {
+          "id": "coding-supersede-220k",
+          "suite": "coding_agent",
+          "subtask": "supersede-220k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 2,
+          "answerPreview": "1. Internal RPC listen port: 60318 2. Baseline rollback commit SHA: c2e9f104 3. Required runtime env variable: SHARD_SNAPSHOT_TTL=2700 4. Ex",
+          "trajectory": {
+            "stepCount": 32,
+            "peakRawTokens": 319320,
+            "peakActiveTokens": 217124,
+            "finalRawTokens": 319320,
+            "finalActiveTokens": 117041,
+            "totalRawTokens": 5434017,
+            "totalActiveTokens": 3482038,
+            "totalSimCached": 3039527,
+            "totalSimUncached": 442511,
+            "simCacheHitRate": 0.872916091093779,
+            "simRealUsd": 0.075495231,
+            "simStdKvEquiv": 746463.7,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 2,
+              "promptTokens": 277371,
+              "cachedTokens": 277056,
+              "uncachedTokens": 315,
+              "completionTokens": 756,
+              "reasoningTokens": 451,
+              "latencyMs": 9473
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.075948831,
+          "totalStdKvEquiv": 749487.7,
+          "realApiCacheHitRate": 0.9988643369350076,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 9473,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 5,
+            "l1Supersedes": 12,
+            "recalls": 2,
+            "llmSummaryCalls": 0
+          }
+        },
+        {
+          "id": "coding-drift-580k",
+          "suite": "coding_agent",
+          "subtask": "attention-drift-580k",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "1. Internal RPC listen port: **63742** 2. Baseline rollback commit SHA: **d81a4b6c** 3. Required runtime env variable: **REPLICA_QUORUM_TIME",
+          "trajectory": {
+            "stepCount": 43,
+            "peakRawTokens": 790884,
+            "peakActiveTokens": 257937,
+            "finalRawTokens": 790884,
+            "finalActiveTokens": 168603,
+            "totalRawTokens": 17363083,
+            "totalActiveTokens": 5997203,
+            "totalSimCached": 5106052,
+            "totalSimUncached": 891151,
+            "simCacheHitRate": 0.851405563560213,
+            "simRealUsd": 0.14899080599999998,
+            "simStdKvEquiv": 1401756.2,
+            "stepsOver512k": 0,
+            "prefixBreaks": 1,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 199030,
+              "cachedTokens": 198976,
+              "uncachedTokens": 54,
+              "completionTokens": 428,
+              "reasoningTokens": 253,
+              "latencyMs": 14610
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 1,
+              "promptTokens": 11613,
+              "cachedTokens": 11584,
+              "uncachedTokens": 29,
+              "completionTokens": 1024,
+              "reasoningTokens": 1024,
+              "latencyMs": 8287
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.14990110799999998,
+          "totalStdKvEquiv": 1408751.5999999999,
+          "realApiCacheHitRate": 0.9997286841179721,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 8287,
+          "mainLatencyMs": 14610,
+          "engineStats": {
+            "compactions": 1,
+            "l0Prunes": 7,
+            "l1Supersedes": 18,
+            "recalls": 0,
+            "llmSummaryCalls": 1
+          }
+        },
+        {
+          "id": "coding-overflow-1m",
+          "suite": "coding_agent",
+          "subtask": "overflow-1m",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "1. Internal RPC listen port: 64819 2. Baseline rollback commit SHA: e71c3b29 3. Required runtime environment variable: RAFT_COMPACT_FLOOR_MB",
+          "trajectory": {
+            "stepCount": 55,
+            "peakRawTokens": 1070119,
+            "peakActiveTokens": 273596,
+            "finalRawTokens": 1070119,
+            "finalActiveTokens": 229468,
+            "totalRawTokens": 29920221,
+            "totalActiveTokens": 8889175,
+            "totalSimCached": 7625220,
+            "totalSimUncached": 1263955,
+            "simCacheHitRate": 0.8578096392522365,
+            "simRealUsd": 0.21246891,
+            "simStdKvEquiv": 2026477,
+            "stepsOver512k": 0,
+            "prefixBreaks": 1,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 270758,
+              "cachedTokens": 270720,
+              "uncachedTokens": 38,
+              "completionTokens": 393,
+              "reasoningTokens": 289,
+              "latencyMs": 4443
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 1,
+              "promptTokens": 11608,
+              "cachedTokens": 11584,
+              "uncachedTokens": 24,
+              "completionTokens": 1024,
+              "reasoningTokens": 1024,
+              "latencyMs": 8586
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.21335746200000003,
+          "totalStdKvEquiv": 2033327.4,
+          "realApiCacheHitRate": 0.9998596532697095,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 8586,
+          "mainLatencyMs": 4443,
+          "engineStats": {
+            "compactions": 1,
+            "l0Prunes": 9,
+            "l1Supersedes": 24,
+            "recalls": 0,
+            "llmSummaryCalls": 1
+          }
+        },
+        {
+          "id": "ruler-vt-192k",
+          "suite": "ruler",
+          "subtask": "vt-192k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 2,
+          "answerPreview": "**The 5 variables equal to 84836:** 1. **VHGZV** — `VAR VHGZV = 84836` (direct assignment) 2. **LKGVV** — `VAR LKGVV = VAR VHGZV` 3. **RZEO",
+          "trajectory": {
+            "stepCount": 18,
+            "peakRawTokens": 202890,
+            "peakActiveTokens": 152099,
+            "finalRawTokens": 202890,
+            "finalActiveTokens": 128880,
+            "totalRawTokens": 2129921,
+            "totalActiveTokens": 1676256,
+            "totalSimCached": 1319238,
+            "totalSimUncached": 357018,
+            "simCacheHitRate": 0.7870146326098162,
+            "simRealUsd": 0.057510413999999996,
+            "simStdKvEquiv": 488941.80000000005,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 2,
+              "promptTokens": 145595,
+              "cachedTokens": 145536,
+              "uncachedTokens": 59,
+              "completionTokens": 606,
+              "reasoningTokens": 296,
+              "latencyMs": 5176
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 1,
+              "promptTokens": 5731,
+              "cachedTokens": 5696,
+              "uncachedTokens": 35,
+              "completionTokens": 1024,
+              "reasoningTokens": 1024,
+              "latencyMs": 6062
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.05851075199999999,
+          "totalStdKvEquiv": 496066.4,
+          "realApiCacheHitRate": 0.9995947663037879,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 6062,
+          "mainLatencyMs": 5176,
+          "engineStats": {
+            "compactions": 1,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 2,
+            "llmSummaryCalls": 1
+          }
+        },
+        {
+          "id": "ruler-vt-560k",
+          "suite": "ruler",
+          "subtask": "vt-560k",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 5,
+          "answerPreview": "**The 5 variables holding the value 68313:** 1. **KQGFM** — `VAR KQGFM = 68313` (direct assignment, batch 4 / N111) 2. **WJTGV** — `VAR WJT",
+          "trajectory": {
+            "stepCount": 28,
+            "peakRawTokens": 590323,
+            "peakActiveTokens": 200933,
+            "finalRawTokens": 590323,
+            "finalActiveTokens": 200933,
+            "totalRawTokens": 9739858,
+            "totalActiveTokens": 3753889,
+            "totalSimCached": 3011623,
+            "totalSimUncached": 742266,
+            "simCacheHitRate": 0.8022674618242575,
+            "simRealUsd": 0.120374769,
+            "simStdKvEquiv": 1043428.3,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 4,
+              "promptTokens": 453250,
+              "cachedTokens": 339392,
+              "uncachedTokens": 113858,
+              "completionTokens": 1469,
+              "reasoningTokens": 954,
+              "latencyMs": 19512
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 3,
+              "promptTokens": 17215,
+              "cachedTokens": 17088,
+              "uncachedTokens": 127,
+              "completionTokens": 3072,
+              "reasoningTokens": 2894,
+              "latencyMs": 21023
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.12316968300000002,
+          "totalStdKvEquiv": 1063428.1,
+          "realApiCacheHitRate": 0.7487964699393271,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 21023,
+          "mainLatencyMs": 19512,
+          "engineStats": {
+            "compactions": 3,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 5,
+            "llmSummaryCalls": 3
+          }
+        },
+        {
+          "id": "ruler-mk-niah-560k",
+          "suite": "ruler",
+          "subtask": "mk-niah-560k",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 1/1",
+          "toolHops": 1,
+          "answerPreview": "6637647",
+          "trajectory": {
+            "stepCount": 26,
+            "peakRawTokens": 590634,
+            "peakActiveTokens": 199374,
+            "finalRawTokens": 590634,
+            "finalActiveTokens": 199374,
+            "totalRawTokens": 8563784,
+            "totalActiveTokens": 3357713,
+            "totalSimCached": 2616448,
+            "totalSimUncached": 741265,
+            "simCacheHitRate": 0.779235152021629,
+            "simRealUsd": 0.119039094,
+            "simStdKvEquiv": 1002909.8,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 2,
+              "promptTokens": 225701,
+              "cachedTokens": 112960,
+              "uncachedTokens": 112741,
+              "completionTokens": 118,
+              "reasoningTokens": 49,
+              "latencyMs": 7701
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 3,
+              "promptTokens": 17257,
+              "cachedTokens": 17088,
+              "uncachedTokens": 169,
+              "completionTokens": 3027,
+              "reasoningTokens": 2783,
+              "latencyMs": 20412
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.121002708,
+          "totalStdKvEquiv": 1017367.6000000001,
+          "realApiCacheHitRate": 0.5004851551388785,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 20412,
+          "mainLatencyMs": 7701,
+          "engineStats": {
+            "compactions": 3,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 1,
+            "llmSummaryCalls": 3
+          }
+        },
+        {
+          "id": "ruler-mv-niah-560k",
+          "suite": "ruler",
+          "subtask": "mv-niah-560k",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 4/4",
+          "toolHops": 3,
+          "answerPreview": "The four 7-digit special magic numbers for **calm-arrow** are: 1. **8647326** — Stream 1 (N069-00020) 2. **2063182** — Stream 2 (N230-00047",
+          "trajectory": {
+            "stepCount": 26,
+            "peakRawTokens": 590883,
+            "peakActiveTokens": 201849,
+            "finalRawTokens": 590883,
+            "finalActiveTokens": 201849,
+            "totalRawTokens": 8567058,
+            "totalActiveTokens": 3359487,
+            "totalSimCached": 2615508,
+            "totalSimUncached": 743979,
+            "simCacheHitRate": 0.7785438669654028,
+            "simRealUsd": 0.11944337399999999,
+            "simStdKvEquiv": 1005529.8,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 2,
+              "promptTokens": 226907,
+              "cachedTokens": 224064,
+              "uncachedTokens": 2843,
+              "completionTokens": 642,
+              "reasoningTokens": 381,
+              "latencyMs": 7874
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 3,
+              "promptTokens": 17305,
+              "cachedTokens": 17280,
+              "uncachedTokens": 25,
+              "completionTokens": 3072,
+              "reasoningTokens": 3072,
+              "latencyMs": 20940
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.12172736399999999,
+          "totalStdKvEquiv": 1022138.8,
+          "realApiCacheHitRate": 0.9874706377502678,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 20940,
+          "mainLatencyMs": 7874,
+          "engineStats": {
+            "compactions": 3,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 3,
+            "llmSummaryCalls": 3
+          }
+        },
+        {
+          "id": "lme-ku-1",
+          "suite": "longmemeval",
+          "subtask": "knowledge-update",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "judge:true",
+          "toolHops": 0,
+          "answerPreview": "Zurich, Switzerland — per your final relocation update on 2026/03/21 (after Portland and Austin).",
+          "trajectory": {
+            "stepCount": 558,
+            "peakRawTokens": 87020,
+            "peakActiveTokens": 87020,
+            "finalRawTokens": 87020,
+            "finalActiveTokens": 87020,
+            "totalRawTokens": 24260096,
+            "totalActiveTokens": 24260096,
+            "totalSimCached": 23992195,
+            "totalSimUncached": 267901,
+            "simCacheHitRate": 0.9889571335579216,
+            "simRealUsd": 0.11216173500000001,
+            "simStdKvEquiv": 2667120.5,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 63013,
+              "cachedTokens": 62976,
+              "uncachedTokens": 37,
+              "completionTokens": 72,
+              "reasoningTokens": 46,
+              "latencyMs": 3404
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 150,
+              "cachedTokens": 0,
+              "uncachedTokens": 150,
+              "completionTokens": 1331,
+              "reasoningTokens": 1324,
+              "latencyMs": 7287
+            }
+          },
+          "totalRealUsd": 0.112204935,
+          "totalStdKvEquiv": 2667408.5,
+          "realApiCacheHitRate": 0.9994128195769127,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3404,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 0,
+            "llmSummaryCalls": 0
+          }
+        },
+        {
+          "id": "lme-ms-1",
+          "suite": "longmemeval",
+          "subtask": "multi-session",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "judge:true",
+          "toolHops": 0,
+          "answerPreview": "Total: **$1,400** ($420 keyboard + $185 monitor arm + $795 4K monitor).",
+          "trajectory": {
+            "stepCount": 632,
+            "peakRawTokens": 98671,
+            "peakActiveTokens": 98671,
+            "finalRawTokens": 98671,
+            "finalActiveTokens": 98671,
+            "totalRawTokens": 31123958,
+            "totalActiveTokens": 31123958,
+            "totalSimCached": 30740635,
+            "totalSimUncached": 383323,
+            "simCacheHitRate": 0.9876839892921074,
+            "simRealUsd": 0.14972035499999997,
+            "simStdKvEquiv": 3457386.5,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 71415,
+              "cachedTokens": 71360,
+              "uncachedTokens": 55,
+              "completionTokens": 64,
+              "reasoningTokens": 38,
+              "latencyMs": 3006
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 180,
+              "cachedTokens": 0,
+              "uncachedTokens": 180,
+              "completionTokens": 43,
+              "reasoningTokens": 36,
+              "latencyMs": 646
+            }
+          },
+          "totalRealUsd": 0.14975875499999997,
+          "totalStdKvEquiv": 3457642.5,
+          "realApiCacheHitRate": 0.9992298536721977,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3006,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 0,
+            "llmSummaryCalls": 0
+          }
+        },
+        {
+          "id": "lme-tr-1",
+          "suite": "longmemeval",
+          "subtask": "temporal-reasoning",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "judge:true",
+          "toolHops": 0,
+          "answerPreview": "Starting strength training twice a week came first (2026/02/14), before finishing the trail 15K race (2026/03/08). Days elapsed between the",
+          "trajectory": {
+            "stepCount": 603,
+            "peakRawTokens": 94210,
+            "peakActiveTokens": 94210,
+            "finalRawTokens": 94210,
+            "finalActiveTokens": 94210,
+            "totalRawTokens": 28375200,
+            "totalActiveTokens": 28375200,
+            "totalSimCached": 28085515,
+            "totalSimUncached": 289685,
+            "simCacheHitRate": 0.9897909089627562,
+            "simRealUsd": 0.127709295,
+            "simStdKvEquiv": 3098236.5,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 68318,
+              "cachedTokens": 68288,
+              "uncachedTokens": 30,
+              "completionTokens": 260,
+              "reasoningTokens": 196,
+              "latencyMs": 3641
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 270,
+              "cachedTokens": 256,
+              "uncachedTokens": 14,
+              "completionTokens": 40,
+              "reasoningTokens": 33,
+              "latencyMs": 504
+            }
+          },
+          "totalRealUsd": 0.127865295,
+          "totalStdKvEquiv": 3099276.5,
+          "realApiCacheHitRate": 0.9995608770748559,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3641,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 0,
+            "llmSummaryCalls": 0
+          }
+        },
+        {
+          "id": "locomo-conv-30-c1-1",
+          "suite": "locomo",
+          "subtask": "multi-hop",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "judge:true",
+          "toolHops": 0,
+          "answerPreview": "Rome.",
+          "trajectory": {
+            "stepCount": 20,
+            "peakRawTokens": 14963,
+            "peakActiveTokens": 14963,
+            "finalRawTokens": 14963,
+            "finalActiveTokens": 14963,
+            "totalRawTokens": 168416,
+            "totalActiveTokens": 168416,
+            "totalSimCached": 124279,
+            "totalSimUncached": 44137,
+            "simCacheHitRate": 0.7379287003610109,
+            "simRealUsd": 0.006993387,
+            "simStdKvEquiv": 56564.9,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 13319,
+              "cachedTokens": 13312,
+              "uncachedTokens": 7,
+              "completionTokens": 148,
+              "reasoningTokens": 144,
+              "latencyMs": 997
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 130,
+              "cachedTokens": 0,
+              "uncachedTokens": 130,
+              "completionTokens": 22,
+              "reasoningTokens": 15,
+              "latencyMs": 335
+            }
+          },
+          "totalRealUsd": 0.007082187,
+          "totalStdKvEquiv": 57156.9,
+          "realApiCacheHitRate": 0.999474435017644,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 997,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 0,
+            "llmSummaryCalls": 0
+          }
+        },
+        {
+          "id": "locomo-conv-44-c5-1",
+          "suite": "locomo",
+          "subtask": "adversarial",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "judge:true",
+          "toolHops": 0,
+          "answerPreview": "It is not mentioned that Andrew signed up for a workshop in May 2023. Audrey signed up for a positive reinforcement training workshop; the p",
+          "trajectory": {
+            "stepCount": 29,
+            "peakRawTokens": 28135,
+            "peakActiveTokens": 28135,
+            "finalRawTokens": 28135,
+            "finalActiveTokens": 28135,
+            "totalRawTokens": 427258,
+            "totalActiveTokens": 427258,
+            "totalSimCached": 340611,
+            "totalSimUncached": 86647,
+            "simCacheHitRate": 0.7972021588829232,
+            "simRealUsd": 0.014018883,
+            "simStdKvEquiv": 120708.1,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 24567,
+              "cachedTokens": 24512,
+              "uncachedTokens": 55,
+              "completionTokens": 145,
+              "reasoningTokens": 109,
+              "latencyMs": 7977
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 200,
+              "cachedTokens": 192,
+              "uncachedTokens": 8,
+              "completionTokens": 58,
+              "reasoningTokens": 51,
+              "latencyMs": 1212
+            }
+          },
+          "totalRealUsd": 0.014105883,
+          "totalStdKvEquiv": 121288.1,
+          "realApiCacheHitRate": 0.9977612244067244,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 7977,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 0,
+            "llmSummaryCalls": 0
+          }
+        },
+        {
+          "id": "mrcr-4needle-24k-56k-1",
+          "suite": "mrcr",
+          "subtask": "4needle-24k-56k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "sim=100.0%",
+          "toolHops": 0,
+          "answerPreview": "2ZFVNMszQzDraft #2 (limerick-style) about copper bridges: Beneath silver clouds the lantern-1-2-516 hummed softly across copper bridges, mar",
+          "trajectory": {
+            "stepCount": 17,
+            "peakRawTokens": 61429,
+            "peakActiveTokens": 61429,
+            "finalRawTokens": 61429,
+            "finalActiveTokens": 61429,
+            "totalRawTokens": 532710,
+            "totalActiveTokens": 532710,
+            "totalSimCached": 471281,
+            "totalSimUncached": 61429,
+            "simCacheHitRate": 0.8846858515890447,
+            "simRealUsd": 0.010628193000000001,
+            "simStdKvEquiv": 108557.1,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 42955,
+              "cachedTokens": 42944,
+              "uncachedTokens": 11,
+              "completionTokens": 281,
+              "reasoningTokens": 214,
+              "latencyMs": 6807
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.010796793,
+          "totalStdKvEquiv": 109681.1,
+          "realApiCacheHitRate": 0.9997439180537772,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 6807,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 0,
+            "llmSummaryCalls": 0
+          }
+        },
+        {
+          "id": "mrcr-8needle-24k-56k-3",
+          "suite": "mrcr",
+          "subtask": "8needle-24k-56k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "sim=100.0%",
+          "toolHops": 0,
+          "answerPreview": "6RiujbMAXvDraft #5 (editorial-note) about glass lighthouses: Beneath silver clouds the lantern-3-5-522 hummed softly across glass lighthouse",
+          "trajectory": {
+            "stepCount": 33,
+            "peakRawTokens": 69463,
+            "peakActiveTokens": 69463,
+            "finalRawTokens": 69463,
+            "finalActiveTokens": 69463,
+            "totalRawTokens": 1099112,
+            "totalActiveTokens": 1099112,
+            "totalSimCached": 1029649,
+            "totalSimUncached": 69463,
+            "simCacheHitRate": 0.9368007991906193,
+            "simRealUsd": 0.013508396999999998,
+            "simStdKvEquiv": 172427.90000000002,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 47827,
+              "cachedTokens": 47808,
+              "uncachedTokens": 19,
+              "completionTokens": 297,
+              "reasoningTokens": 226,
+              "latencyMs": 3809
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.013686596999999998,
+          "totalStdKvEquiv": 173615.90000000002,
+          "realApiCacheHitRate": 0.99960273485688,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3809,
+          "engineStats": {
+            "compactions": 0,
+            "l0Prunes": 0,
+            "l1Supersedes": 0,
+            "recalls": 0,
+            "llmSummaryCalls": 0
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "engine": "candidate",
+        "itemCount": 16,
+        "macroQuality": 0.9,
+        "microQuality": 0.9375,
+        "driftQuality": 1,
+        "suiteAvg": {
+          "coding_agent": 1,
+          "ruler": 1,
+          "longmemeval": 1,
+          "locomo": 0.5,
+          "mrcr": 1
+        },
+        "totalRealUsd": 1.1303753729999995,
+        "realUsdSavings": 0,
+        "totalStdKvEquiv": 16012827.100000001,
+        "stdKvSavings": 0,
+        "rawTokenReduction": 0.32917144654722946,
+        "avgSimCacheHit": 0.9515183428724726,
+        "peakActiveTokens": 197672,
+        "totalStepsOver512k": 0,
+        "totalPrefixBreaks": 0,
+        "totalPrematureCollapse": 0,
+        "totalSyncEngineMs": 0,
+        "totalAsyncEngineMs": 0,
+        "avgMainLatencyMs": 3520.75,
+        "totalToolHops": 0,
+        "scoreBreakdown": {
+          "qualityPts": 51.15,
+          "costPts": 10,
+          "driftGuardPts": 10,
+          "comfortPts": 9.515183428724725,
+          "latencyPts": 5,
+          "compositeScore": 85.66518342872473
+        }
+      },
+      "records": [
+        {
+          "id": "coding-medium-48k",
+          "suite": "coding_agent",
+          "subtask": "medium-48k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "1. 48291 2. 9f3a1c8e 3. GATEWAY_LEASE_MS=14500 4. ERR_QUORUM_STALE_774 5. --strict-epoch-verify",
+          "trajectory": {
+            "stepCount": 9,
+            "peakRawTokens": 33028,
+            "peakActiveTokens": 32751,
+            "finalRawTokens": 33028,
+            "finalActiveTokens": 32751,
+            "totalRawTokens": 167085,
+            "totalActiveTokens": 166178,
+            "totalSimCached": 133427,
+            "totalSimUncached": 32751,
+            "simCacheHitRate": 0.8029161501522464,
+            "simRealUsd": 0.005312931,
+            "simStdKvEquiv": 46093.7,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 38345,
+              "cachedTokens": 38336,
+              "uncachedTokens": 9,
+              "completionTokens": 372,
+              "reasoningTokens": 319,
+              "latencyMs": 4374
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.005536131,
+          "totalStdKvEquiv": 47581.7,
+          "realApiCacheHitRate": 0.9997652888251402,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 4374,
+          "engineStats": {
+            "compactions": 0,
+            "archivedPages": 0,
+            "archivedTokens": 0,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 0,
+            "retrievalTokens": 0
+          }
+        },
+        {
+          "id": "coding-multi-140k",
+          "suite": "coding_agent",
+          "subtask": "multi-task-140k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "1. 51904 2. 4b7d2e0a 3. COMPACT_WATERMARK_KB=6144 4. ERR_WAL_CRC_MISMATCH_319 5. --zero-copy-replay",
+          "trajectory": {
+            "stepCount": 21,
+            "peakRawTokens": 146082,
+            "peakActiveTokens": 126906,
+            "finalRawTokens": 146082,
+            "finalActiveTokens": 126906,
+            "totalRawTokens": 1608636,
+            "totalActiveTokens": 1539590,
+            "totalSimCached": 1340453,
+            "totalSimUncached": 199137,
+            "simCacheHitRate": 0.8706558239531303,
+            "simRealUsd": 0.033891909,
+            "simStdKvEquiv": 333182.30000000005,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 149027,
+              "cachedTokens": 146496,
+              "uncachedTokens": 2531,
+              "completionTokens": 405,
+              "reasoningTokens": 350,
+              "latencyMs": 4394
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.034134909,
+          "totalStdKvEquiv": 334802.30000000005,
+          "realApiCacheHitRate": 0.9830165003657055,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 4394,
+          "engineStats": {
+            "compactions": 0,
+            "archivedPages": 3,
+            "archivedTokens": 27004,
+            "toolOutputArchives": 3,
+            "retrievalPassages": 35,
+            "retrievalTokens": 1894
+          }
+        },
+        {
+          "id": "coding-supersede-220k",
+          "suite": "coding_agent",
+          "subtask": "supersede-220k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "1. 60318 2. c2e9f104 3. SHARD_SNAPSHOT_TTL=2700 4. ERR_LEASE_FENCE_882 5. --fence-monotonic",
+          "trajectory": {
+            "stepCount": 31,
+            "peakRawTokens": 319320,
+            "peakActiveTokens": 141523,
+            "finalRawTokens": 319320,
+            "finalActiveTokens": 92912,
+            "totalRawTokens": 5114697,
+            "totalActiveTokens": 2913762,
+            "totalSimCached": 2562230,
+            "totalSimUncached": 351532,
+            "simCacheHitRate": 0.8793545938206346,
+            "simRealUsd": 0.060416489999999996,
+            "simStdKvEquiv": 607755,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 110172,
+              "cachedTokens": 107648,
+              "uncachedTokens": 2524,
+              "completionTokens": 173,
+              "reasoningTokens": 123,
+              "latencyMs": 3431
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.06052029,
+          "totalStdKvEquiv": 608447,
+          "realApiCacheHitRate": 0.9770903677885489,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3431,
+          "engineStats": {
+            "compactions": 1,
+            "archivedPages": 17,
+            "archivedTokens": 265555,
+            "toolOutputArchives": 16,
+            "retrievalPassages": 35,
+            "retrievalTokens": 1990
+          }
+        },
+        {
+          "id": "coding-drift-580k",
+          "suite": "coding_agent",
+          "subtask": "attention-drift-580k",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "1. 63742 2. d81a4b6c 3. REPLICA_QUORUM_TIMEOUT_MS=8750 4. ERR_EPOCH_SPLIT_BRAIN_941 5. --verify-raft-digest",
+          "trajectory": {
+            "stepCount": 43,
+            "peakRawTokens": 790884,
+            "peakActiveTokens": 128004,
+            "finalRawTokens": 790884,
+            "finalActiveTokens": 98040,
+            "totalRawTokens": 17363083,
+            "totalActiveTokens": 4170283,
+            "totalSimCached": 3717235,
+            "totalSimUncached": 453048,
+            "simCacheHitRate": 0.8913627684260277,
+            "simRealUsd": 0.079108905,
+            "simStdKvEquiv": 824771.5,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 118192,
+              "cachedTokens": 115712,
+              "uncachedTokens": 2480,
+              "completionTokens": 249,
+              "reasoningTokens": 189,
+              "latencyMs": 3849
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.07925830499999999,
+          "totalStdKvEquiv": 825767.5,
+          "realApiCacheHitRate": 0.9790171923649654,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3849,
+          "engineStats": {
+            "compactions": 2,
+            "archivedPages": 32,
+            "archivedTokens": 765127,
+            "toolOutputArchives": 30,
+            "retrievalPassages": 34,
+            "retrievalTokens": 1900
+          }
+        },
+        {
+          "id": "coding-overflow-1m",
+          "suite": "coding_agent",
+          "subtask": "overflow-1m",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "1. 64819 2. e71c3b29 3. RAFT_COMPACT_FLOOR_MB=4096 4. ERR_SNAPSHOT_TERM_SKEW_503 5. --strict-term-seal",
+          "trajectory": {
+            "stepCount": 55,
+            "peakRawTokens": 1070119,
+            "peakActiveTokens": 131359,
+            "finalRawTokens": 1070119,
+            "finalActiveTokens": 123370,
+            "totalRawTokens": 29920221,
+            "totalActiveTokens": 5646765,
+            "totalSimCached": 5046810,
+            "totalSimUncached": 599955,
+            "simCacheHitRate": 0.8937524405566727,
+            "simRealUsd": 0.10513368,
+            "simStdKvEquiv": 1104636,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 148773,
+              "cachedTokens": 146304,
+              "uncachedTokens": 2469,
+              "completionTokens": 279,
+              "reasoningTokens": 223,
+              "latencyMs": 3992
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.10530107999999999,
+          "totalStdKvEquiv": 1105752,
+          "realApiCacheHitRate": 0.9834042467383195,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3992,
+          "engineStats": {
+            "compactions": 2,
+            "archivedPages": 42,
+            "archivedTokens": 1042757,
+            "toolOutputArchives": 40,
+            "retrievalPassages": 34,
+            "retrievalTokens": 1883
+          }
+        },
+        {
+          "id": "ruler-vt-192k",
+          "suite": "ruler",
+          "subtask": "vt-192k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "VHGZV, LKGVV, RZEOL, XGTQG, STCSL",
+          "trajectory": {
+            "stepCount": 17,
+            "peakRawTokens": 202890,
+            "peakActiveTokens": 152099,
+            "finalRawTokens": 202890,
+            "finalActiveTokens": 114911,
+            "totalRawTokens": 1927031,
+            "totalActiveTokens": 1484200,
+            "totalSimCached": 1141151,
+            "totalSimUncached": 343049,
+            "simCacheHitRate": 0.7688660557876297,
+            "simRealUsd": 0.054880803,
+            "simStdKvEquiv": 457164.1,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 64967,
+              "cachedTokens": 64960,
+              "uncachedTokens": 7,
+              "completionTokens": 563,
+              "reasoningTokens": 541,
+              "latencyMs": 4661
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.055218603,
+          "totalStdKvEquiv": 459416.1,
+          "realApiCacheHitRate": 0.9998922529899795,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 4661,
+          "engineStats": {
+            "compactions": 1,
+            "archivedPages": 1,
+            "archivedTokens": 88748,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 4,
+            "retrievalTokens": 729
+          }
+        },
+        {
+          "id": "ruler-vt-560k",
+          "suite": "ruler",
+          "subtask": "vt-560k",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 5/5",
+          "toolHops": 0,
+          "answerPreview": "KQGFM, WJTGV, CPGSN, UZUZS, AKLUK",
+          "trajectory": {
+            "stepCount": 25,
+            "peakRawTokens": 590323,
+            "peakActiveTokens": 197649,
+            "finalRawTokens": 590323,
+            "finalActiveTokens": 197649,
+            "totalRawTokens": 7968889,
+            "totalActiveTokens": 3149769,
+            "totalSimCached": 2410948,
+            "totalSimUncached": 738821,
+            "simCacheHitRate": 0.7654364494666117,
+            "simRealUsd": 0.118055994,
+            "simStdKvEquiv": 979915.8,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 111472,
+              "cachedTokens": 111424,
+              "uncachedTokens": 48,
+              "completionTokens": 330,
+              "reasoningTokens": 308,
+              "latencyMs": 2981
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.118253994,
+          "totalStdKvEquiv": 981235.8,
+          "realApiCacheHitRate": 0.9995693985933687,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 2981,
+          "engineStats": {
+            "compactions": 3,
+            "archivedPages": 3,
+            "archivedTokens": 393511,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 5,
+            "retrievalTokens": 814
+          }
+        },
+        {
+          "id": "ruler-mk-niah-560k",
+          "suite": "ruler",
+          "subtask": "mk-niah-560k",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 1/1",
+          "toolHops": 0,
+          "answerPreview": "6637647",
+          "trajectory": {
+            "stepCount": 25,
+            "peakRawTokens": 590634,
+            "peakActiveTokens": 197118,
+            "finalRawTokens": 590634,
+            "finalActiveTokens": 197118,
+            "totalRawTokens": 7973150,
+            "totalActiveTokens": 3151292,
+            "totalSimCached": 2412633,
+            "totalSimUncached": 738659,
+            "simCacheHitRate": 0.7656012200710058,
+            "simRealUsd": 0.118036749,
+            "simStdKvEquiv": 979922.3,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 111374,
+              "cachedTokens": 111360,
+              "uncachedTokens": 14,
+              "completionTokens": 33,
+              "reasoningTokens": 28,
+              "latencyMs": 1911
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.118056549,
+          "totalStdKvEquiv": 980054.3,
+          "realApiCacheHitRate": 0.9998742974123225,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 1911,
+          "engineStats": {
+            "compactions": 3,
+            "archivedPages": 3,
+            "archivedTokens": 393686,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 0,
+            "retrievalTokens": 151
+          }
+        },
+        {
+          "id": "ruler-mv-niah-560k",
+          "suite": "ruler",
+          "subtask": "mv-niah-560k",
+          "isOver512k": true,
+          "score": 1,
+          "gradeDetail": "exact 4/4",
+          "toolHops": 0,
+          "answerPreview": "The 4 exact 7-digit special magic numbers for **calm-arrow** are: 1. **8647326** 2. **2063182** 3. **7902106** 4. **7726736**",
+          "trajectory": {
+            "stepCount": 25,
+            "peakRawTokens": 590883,
+            "peakActiveTokens": 197672,
+            "finalRawTokens": 590883,
+            "finalActiveTokens": 197672,
+            "totalRawTokens": 7976175,
+            "totalActiveTokens": 3152786,
+            "totalSimCached": 2413339,
+            "totalSimUncached": 739447,
+            "simCacheHitRate": 0.765462356151036,
+            "simRealUsd": 0.118157067,
+            "simStdKvEquiv": 980780.9,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 111615,
+              "cachedTokens": 111552,
+              "uncachedTokens": 63,
+              "completionTokens": 625,
+              "reasoningTokens": 576,
+              "latencyMs": 4181
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.118532067,
+          "totalStdKvEquiv": 983280.9,
+          "realApiCacheHitRate": 0.9994355597365946,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 4181,
+          "engineStats": {
+            "compactions": 3,
+            "archivedPages": 3,
+            "archivedTokens": 393859,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 3,
+            "retrievalTokens": 626
+          }
+        },
+        {
+          "id": "lme-ku-1",
+          "suite": "longmemeval",
+          "subtask": "knowledge-update",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "judge:true",
+          "toolHops": 0,
+          "answerPreview": "Zurich, Switzerland — per your final relocation update in Session 20 (you moved there permanently after six weeks in Austin).",
+          "trajectory": {
+            "stepCount": 558,
+            "peakRawTokens": 87020,
+            "peakActiveTokens": 87020,
+            "finalRawTokens": 87020,
+            "finalActiveTokens": 87020,
+            "totalRawTokens": 24260096,
+            "totalActiveTokens": 24260096,
+            "totalSimCached": 23992195,
+            "totalSimUncached": 267901,
+            "simCacheHitRate": 0.9889571335579216,
+            "simRealUsd": 0.11216173500000001,
+            "simStdKvEquiv": 2667120.5,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 63013,
+              "cachedTokens": 62976,
+              "uncachedTokens": 37,
+              "completionTokens": 116,
+              "reasoningTokens": 89,
+              "latencyMs": 4186
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 151,
+              "cachedTokens": 0,
+              "uncachedTokens": 151,
+              "completionTokens": 75,
+              "reasoningTokens": 68,
+              "latencyMs": 734
+            }
+          },
+          "totalRealUsd": 0.11223133500000002,
+          "totalStdKvEquiv": 2667584.5,
+          "realApiCacheHitRate": 0.9994128195769127,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 4186,
+          "engineStats": {
+            "compactions": 0,
+            "archivedPages": 0,
+            "archivedTokens": 0,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 0,
+            "retrievalTokens": 0
+          }
+        },
+        {
+          "id": "lme-ms-1",
+          "suite": "longmemeval",
+          "subtask": "multi-session",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "judge:true",
+          "toolHops": 0,
+          "answerPreview": "Total: $1,400 ($420 keyboard + $185 monitor arm + $795 4K monitor).",
+          "trajectory": {
+            "stepCount": 632,
+            "peakRawTokens": 98671,
+            "peakActiveTokens": 98671,
+            "finalRawTokens": 98671,
+            "finalActiveTokens": 98671,
+            "totalRawTokens": 31123958,
+            "totalActiveTokens": 31123958,
+            "totalSimCached": 30740635,
+            "totalSimUncached": 383323,
+            "simCacheHitRate": 0.9876839892921074,
+            "simRealUsd": 0.14972035499999997,
+            "simStdKvEquiv": 3457386.5,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 71415,
+              "cachedTokens": 71360,
+              "uncachedTokens": 55,
+              "completionTokens": 53,
+              "reasoningTokens": 29,
+              "latencyMs": 3296
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 178,
+              "cachedTokens": 0,
+              "uncachedTokens": 178,
+              "completionTokens": 44,
+              "reasoningTokens": 37,
+              "latencyMs": 515
+            }
+          },
+          "totalRealUsd": 0.14975215499999997,
+          "totalStdKvEquiv": 3457598.5,
+          "realApiCacheHitRate": 0.9992298536721977,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3296,
+          "engineStats": {
+            "compactions": 0,
+            "archivedPages": 0,
+            "archivedTokens": 0,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 0,
+            "retrievalTokens": 0
+          }
+        },
+        {
+          "id": "lme-tr-1",
+          "suite": "longmemeval",
+          "subtask": "temporal-reasoning",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "judge:true",
+          "toolHops": 0,
+          "answerPreview": "Starting strength training twice a week came first (2026/02/14), before finishing the trail 15K race (2026/03/08). Days elapsed between the",
+          "trajectory": {
+            "stepCount": 603,
+            "peakRawTokens": 94210,
+            "peakActiveTokens": 94210,
+            "finalRawTokens": 94210,
+            "finalActiveTokens": 94210,
+            "totalRawTokens": 28375200,
+            "totalActiveTokens": 28375200,
+            "totalSimCached": 28085515,
+            "totalSimUncached": 289685,
+            "simCacheHitRate": 0.9897909089627562,
+            "simRealUsd": 0.127709295,
+            "simStdKvEquiv": 3098236.5,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 68318,
+              "cachedTokens": 68288,
+              "uncachedTokens": 30,
+              "completionTokens": 282,
+              "reasoningTokens": 218,
+              "latencyMs": 3864
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 270,
+              "cachedTokens": 256,
+              "uncachedTokens": 14,
+              "completionTokens": 40,
+              "reasoningTokens": 33,
+              "latencyMs": 503
+            }
+          },
+          "totalRealUsd": 0.127878495,
+          "totalStdKvEquiv": 3099364.5,
+          "realApiCacheHitRate": 0.9995608770748559,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3864,
+          "engineStats": {
+            "compactions": 0,
+            "archivedPages": 0,
+            "archivedTokens": 0,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 0,
+            "retrievalTokens": 0
+          }
+        },
+        {
+          "id": "locomo-conv-30-c1-1",
+          "suite": "locomo",
+          "subtask": "multi-hop",
+          "isOver512k": false,
+          "score": 0,
+          "gradeDetail": "Candidate answers for Jon and Gina, not Jean and John.",
+          "toolHops": 0,
+          "answerPreview": "Assuming you mean Jon and Gina: **Rome**.",
+          "trajectory": {
+            "stepCount": 20,
+            "peakRawTokens": 14963,
+            "peakActiveTokens": 14963,
+            "finalRawTokens": 14963,
+            "finalActiveTokens": 14963,
+            "totalRawTokens": 168416,
+            "totalActiveTokens": 168416,
+            "totalSimCached": 124279,
+            "totalSimUncached": 44137,
+            "simCacheHitRate": 0.7379287003610109,
+            "simRealUsd": 0.006993387,
+            "simStdKvEquiv": 56564.9,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 13319,
+              "cachedTokens": 13312,
+              "uncachedTokens": 7,
+              "completionTokens": 189,
+              "reasoningTokens": 177,
+              "latencyMs": 1460
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 138,
+              "cachedTokens": 0,
+              "uncachedTokens": 138,
+              "completionTokens": 676,
+              "reasoningTokens": 652,
+              "latencyMs": 3832
+            }
+          },
+          "totalRealUsd": 0.007106787,
+          "totalStdKvEquiv": 57320.9,
+          "realApiCacheHitRate": 0.999474435017644,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 1460,
+          "engineStats": {
+            "compactions": 0,
+            "archivedPages": 0,
+            "archivedTokens": 0,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 0,
+            "retrievalTokens": 0
+          }
+        },
+        {
+          "id": "locomo-conv-44-c5-1",
+          "suite": "locomo",
+          "subtask": "adversarial",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "judge:true",
+          "toolHops": 0,
+          "answerPreview": "It is not mentioned that Andrew signed up for a workshop in May 2023. Audrey signed up for a positive reinforcement training class; the prem",
+          "trajectory": {
+            "stepCount": 29,
+            "peakRawTokens": 28135,
+            "peakActiveTokens": 28135,
+            "finalRawTokens": 28135,
+            "finalActiveTokens": 28135,
+            "totalRawTokens": 427258,
+            "totalActiveTokens": 427258,
+            "totalSimCached": 340611,
+            "totalSimUncached": 86647,
+            "simCacheHitRate": 0.7972021588829232,
+            "simRealUsd": 0.014018883,
+            "simStdKvEquiv": 120708.1,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 24567,
+              "cachedTokens": 24512,
+              "uncachedTokens": 55,
+              "completionTokens": 144,
+              "reasoningTokens": 108,
+              "latencyMs": 1428
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 1,
+              "promptTokens": 200,
+              "cachedTokens": 192,
+              "uncachedTokens": 8,
+              "completionTokens": 73,
+              "reasoningTokens": 66,
+              "latencyMs": 628
+            }
+          },
+          "totalRealUsd": 0.014105283,
+          "totalStdKvEquiv": 121284.1,
+          "realApiCacheHitRate": 0.9977612244067244,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 1428,
+          "engineStats": {
+            "compactions": 0,
+            "archivedPages": 0,
+            "archivedTokens": 0,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 0,
+            "retrievalTokens": 0
+          }
+        },
+        {
+          "id": "mrcr-4needle-24k-56k-1",
+          "suite": "mrcr",
+          "subtask": "4needle-24k-56k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "sim=100.0%",
+          "toolHops": 0,
+          "answerPreview": "2ZFVNMszQzDraft #2 (limerick-style) about copper bridges: Beneath silver clouds the lantern-1-2-516 hummed softly across copper bridges, mar",
+          "trajectory": {
+            "stepCount": 17,
+            "peakRawTokens": 61429,
+            "peakActiveTokens": 61429,
+            "finalRawTokens": 61429,
+            "finalActiveTokens": 61429,
+            "totalRawTokens": 532710,
+            "totalActiveTokens": 532710,
+            "totalSimCached": 471281,
+            "totalSimUncached": 61429,
+            "simCacheHitRate": 0.8846858515890447,
+            "simRealUsd": 0.010628193000000001,
+            "simStdKvEquiv": 108557.1,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 42955,
+              "cachedTokens": 42944,
+              "uncachedTokens": 11,
+              "completionTokens": 302,
+              "reasoningTokens": 235,
+              "latencyMs": 4774
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.010809393,
+          "totalStdKvEquiv": 109765.1,
+          "realApiCacheHitRate": 0.9997439180537772,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 4774,
+          "engineStats": {
+            "compactions": 0,
+            "archivedPages": 0,
+            "archivedTokens": 0,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 0,
+            "retrievalTokens": 0
+          }
+        },
+        {
+          "id": "mrcr-8needle-24k-56k-3",
+          "suite": "mrcr",
+          "subtask": "8needle-24k-56k",
+          "isOver512k": false,
+          "score": 1,
+          "gradeDetail": "sim=100.0%",
+          "toolHops": 0,
+          "answerPreview": " 6RiujbMAXvDraft #5 (editorial-note) about glass lighthouses: Beneath silver clouds the lantern-3-5-522 hummed softly across glass lighthou",
+          "trajectory": {
+            "stepCount": 33,
+            "peakRawTokens": 69463,
+            "peakActiveTokens": 69463,
+            "finalRawTokens": 69463,
+            "finalActiveTokens": 69463,
+            "totalRawTokens": 1099112,
+            "totalActiveTokens": 1099112,
+            "totalSimCached": 1029649,
+            "totalSimUncached": 69463,
+            "simCacheHitRate": 0.9368007991906193,
+            "simRealUsd": 0.013508396999999998,
+            "simStdKvEquiv": 172427.90000000002,
+            "stepsOver512k": 0,
+            "prefixBreaks": 0,
+            "prematureCollapseSteps": 0
+          },
+          "usage": {
+            "main": {
+              "calls": 1,
+              "promptTokens": 47827,
+              "cachedTokens": 47808,
+              "uncachedTokens": 19,
+              "completionTokens": 286,
+              "reasoningTokens": 214,
+              "latencyMs": 3550
+            },
+            "engine_sync": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "engine_async": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            },
+            "judge": {
+              "calls": 0,
+              "promptTokens": 0,
+              "cachedTokens": 0,
+              "uncachedTokens": 0,
+              "completionTokens": 0,
+              "reasoningTokens": 0,
+              "latencyMs": 0
+            }
+          },
+          "totalRealUsd": 0.013679996999999998,
+          "totalStdKvEquiv": 173571.90000000002,
+          "realApiCacheHitRate": 0.99960273485688,
+          "syncEngineLatencyMs": 0,
+          "asyncEngineLatencyMs": 0,
+          "mainLatencyMs": 3550,
+          "engineStats": {
+            "compactions": 0,
+            "archivedPages": 0,
+            "archivedTokens": 0,
+            "toolOutputArchives": 0,
+            "retrievalPassages": 0,
+            "retrievalTokens": 0
+          }
+        }
+      ]
+    }
+  }
+}

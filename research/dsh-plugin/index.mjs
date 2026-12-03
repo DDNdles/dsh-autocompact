@@ -5,8 +5,8 @@
  *   - "baseline_v1" : L0 pre-ingest RTK pruning + L1 deferred file-read superseding
  *                     + L2/L3 cold-prefix folding with mechanical anchors & summary
  *                     + L4 append-only `recall_context` tool
- *   - "candidate"   : Codex reversible TTL/task-aligned paging + bounded tool excerpts
- *                     (>120K comfort zone) + zero-hop query-time extractive recall
+ *   - "candidate"   : Size-triggered tool excerpts + reversible TTL/task-aligned paging
+ *                     + zero-hop query-time extractive recall
  *
  * Writes detailed per-step telemetry to `DSH_RESEARCH_TRACE_FILE` (JSONL) so real
  * DSH runs can be inspected alongside native DSH session JSONL logs.
@@ -27,6 +27,11 @@ import {
   freezeMessage,
 } from '@deepseek-ai/dsh-llm';
 import { SessionSeq } from '@deepseek-ai/dsh-session';
+import {
+  candidateToolArchiveChars,
+  extractCandidateEvidence,
+  makeCandidateToolExcerpt,
+} from '../lib/candidate-context.mjs';
 
 export const name = 'dsh-research-compactor';
 export const inject = ['llm', 'tokenMeter', 'sessions', 'tools', 'agents'];
@@ -444,109 +449,83 @@ function v1SearchArchive(archive, query, blockId) {
 }
 
 // ============================================================================
-// Candidate (Codex) helpers: comfort-guarded bounded tool excerpts + TTL paging + extractive recall
+// Candidate helpers: bounded tool excerpts + TTL paging + extractive recall
 // ============================================================================
 
-const CAND_TOOL_ARCHIVE_CHARS = 5_000;
-const CAND_TOOL_EXCERPT_CHARS = 10_000;
-const CAND_TOOL_COMPACT_START_TOKENS = 120_000;
 const CAND_TTL_COMPACT_TOKENS = 120_000;
 const CAND_TASK_COMPACT_TOKENS = 180_000;
 const CAND_DRIFT_GUARD_TOKENS = 480_000;
 const CAND_LONG_HOT_TOKENS = 72_000;
+const CAND_TOOL_RECALL_CHARS = 16_000;
+const CAND_TOOL_RECALL_PASSAGES = 24;
 
-function candMakeToolExcerpt(text) {
-  const clean = stripAnsi(text);
-  const lines = clean.split(/\r?\n/);
-  const selected = new Map();
-  const add = (i) => {
-    if (i >= 0 && i < lines.length && !selected.has(i)) selected.set(i, lines[i]);
-  };
-  for (let i = 0; i < Math.min(18, lines.length); i++) add(i);
-  const sig = [];
-  for (let i = 0; i < lines.length; i++) if (SIGNAL_LINE_RE.test(lines[i])) sig.push(i);
-  for (const idx of sig.slice(0, 48)) add(idx);
-  for (let i = Math.max(0, lines.length - 24); i < lines.length; i++) add(i);
-
-  let excerpt = [...selected]
-    .sort(([a], [b]) => a - b)
-    .map(([i, l]) => `[line ${i + 1}] ${l}`)
-    .join('\n');
-  if (excerpt.length > CAND_TOOL_EXCERPT_CHARS) {
-    const half = Math.floor((CAND_TOOL_EXCERPT_CHARS - 48) / 2);
-    excerpt = `${excerpt.slice(0, half)}\n...[middle excerpt omitted]...\n${excerpt.slice(-half)}`;
-  }
-  return excerpt;
+function addCandidateArchivePage(st, id, kind, rawText, eventSeqs = []) {
+  st.archive.push({ id, kind, rawText, lines: rawText.split(/\r?\n/) });
+  for (const seq of eventSeqs) st.archiveEventSeqs.add(seq);
+  st.archiveGeneration += 1;
 }
 
-function candExtractEvidence(queryText, archive) {
-  if (!archive.length || !queryText) return '';
-  const queryTerms = [...new Set(tokenize(queryText).filter((t) => t.length > 1 && !STOP_WORDS.has(t)))];
-  if (!queryTerms.length) return '';
+function restoreCandidateArchive(session, st, sessionId) {
+  const maxSeq = typeof session.seq === 'number' ? session.seq : 0;
+  if (st.scannedSeq >= maxSeq) return;
 
-  const pageFreq = new Map(queryTerms.map((t) => [t, 0]));
-  for (const p of archive) {
-    const low = p.rawText.toLowerCase();
-    for (const t of queryTerms) if (low.includes(t)) pageFreq.set(t, pageFreq.get(t) + 1);
-  }
-  const pageCount = archive.length;
-  const scored = [];
-  for (const p of archive) {
-    for (let i = 0; i < p.lines.length; i++) {
-      const low = p.lines[i].toLowerCase();
-      const terms = new Set();
-      let score = 0;
-      for (const t of queryTerms) {
-        if (!low.includes(t)) continue;
-        terms.add(t);
-        score += Math.log(1 + pageCount / ((pageFreq.get(t) || 0) + 0.5));
-      }
-      if (score > 0) scored.push({ page: p, lineIdx: i, score, terms });
-    }
-  }
-  if (!scored.length) return '';
+  const surfaceSeqs = new Set(session.surface?.nodes ?? []);
+  let restored = 0;
+  for (let seq = st.scannedSeq; seq < maxSeq; seq += 1) {
+    const ev = session.eventAt?.(SessionSeq(seq));
+    if (!ev) continue;
 
-  const covered = new Set();
-  const chosen = [];
-  const rem = new Set(scored);
-  while (rem.size && chosen.length < 24) {
-    let best = null;
-    let bestMarg = 0;
-    for (const c of rem) {
-      let marg = 0;
-      for (const t of c.terms) {
-        if (!covered.has(t)) marg += Math.log(1 + pageCount / ((pageFreq.get(t) || 0) + 0.5));
-      }
-      if (marg > bestMarg || (marg === bestMarg && best && c.score > best.score)) {
-        best = c;
-        bestMarg = marg;
+    if (ev.type === 'tool/call') {
+      const callId = String(ev.data?.callId ?? '');
+      const toolName = String(ev.data?.name ?? ev.data?.toolName ?? '');
+      const args =
+        typeof ev.data?.arguments === 'string'
+          ? ev.data.arguments
+          : JSON.stringify(ev.data?.arguments ?? {});
+      if (callId) st.callMeta.set(callId, { toolName, args });
+    } else if (ev.type === 'assistant/message') {
+      const msg = session.deriveEventMessage?.(ev) ?? ev.data?.message ?? ev.data;
+      for (const block of msg?.content ?? []) {
+        if (block?.type !== 'tool-call') continue;
+        const callId = String(block.callId ?? block.id ?? '');
+        const toolName = String(block.name ?? '');
+        const args =
+          typeof block.arguments === 'string'
+            ? block.arguments
+            : JSON.stringify(block.arguments ?? {});
+        if (callId && !st.callMeta.has(callId)) st.callMeta.set(callId, { toolName, args });
       }
     }
-    if (!best) break;
-    chosen.push(best);
-    for (const t of best.terms) covered.add(t);
-    rem.delete(best);
-  }
 
-  const passages = [];
-  const seen = new Set();
-  let chars = 0;
-  for (const h of chosen) {
-    const slice = h.page.lines.slice(Math.max(0, h.lineIdx - 1), Math.min(h.page.lines.length, h.lineIdx + 2));
-    const uniq = slice.filter((l) => {
-      const k = l.trim().toLowerCase();
-      if (!k || seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-    if (!uniq.length) continue;
-    const block = `[${h.page.id} ${h.page.kind}]\n${uniq.join('\n')}`;
-    if (chars + block.length > 16000) break;
-    passages.push(block);
-    chars += block.length;
+    if (
+      surfaceSeqs.has(seq) ||
+      st.archiveEventSeqs.has(seq) ||
+      !['user/message', 'assistant/message', 'tool/result'].includes(ev.type)
+    ) {
+      continue;
+    }
+
+    const msg = session.deriveEventMessage?.(ev) ?? ev.data?.message ?? ev.data;
+    const text = flattenBlocks(msg?.content ?? ev.data?.content);
+    if (!text) continue;
+
+    let kind = ev.type === 'tool/result' ? 'tool_output' : 'conversation';
+    let rawText = text;
+    if (ev.type === 'tool/result') {
+      const callId = String(
+        ev.data?.message?.toolCallId ?? ev.data?.message?.source?.callId ?? ev.data?.callId ?? ''
+      );
+      const meta = st.callMeta.get(callId);
+      kind = `tool_output${meta?.toolName ? `:${meta.toolName}` : ''}`;
+    } else {
+      rawText = `[${ev.type === 'user/message' ? 'user' : 'assistant'}]\n${text}`;
+    }
+
+    addCandidateArchivePage(st, `H${seq}`, kind, rawText, [seq]);
+    restored += 1;
   }
-  if (!passages.length) return '';
-  return `[Retrieved archived excerpts]\n${passages.join('\n\n')}`;
+  st.scannedSeq = maxSeq;
+  if (restored) writeTrace({ event: 'cand_archive_restore', engine: 'candidate', sessionId, count: restored });
 }
 
 // ============================================================================
@@ -563,9 +542,14 @@ export async function apply(ctx) {
     if (!st) {
       st = {
         archive: [],
-        seqCounter: 0,
+        archiveEventSeqs: new Set(),
+        archiveGeneration: 0,
+        scannedSeq: 0,
+        callMeta: new Map(),
+        lastRecallTurn: null,
+        lastRecallGeneration: 0,
+        queryText: '',
         processedToolSeqs: new Set(),
-        rawTokensSeen: 0,
         lastStepTs: 0,
         stats: { prunes: 0, supersedes: 0, compactions: 0, recalls: 0, freedTokens: 0 },
       };
@@ -631,16 +615,18 @@ export async function apply(ctx) {
       const ttlExpired = st.lastStepTs > 0 && now - st.lastStepTs > 5 * 60 * 1000;
       st.lastStepTs = now;
 
+      if (engineMode === 'candidate') {
+        restoreCandidateArchive(session, st, sessionId);
+        if (Array.isArray(payload.messages) && payload.messages.length > 0) {
+          st.queryText = payload.messages.map((message) => flattenBlocks(message?.content)).filter(Boolean).join('\n');
+        }
+      }
+
       const { nodes, surfaceTokens } = inspectSurface(ctx, session);
 
-      // Accumulate raw tokens from newly seen tool results
       const newToolNodes = nodes.filter(
         (n) => n.kind === 'tool-result' && !n.alreadyReplaced && !st.processedToolSeqs.has(n.seq)
       );
-      for (const n of newToolNodes) {
-        st.rawTokensSeen += n.tokens;
-      }
-      const effectiveRawTokens = Math.max(surfaceTokens, st.rawTokensSeen);
 
       if (engineMode === 'baseline_v1') {
         // L0: Pre-ingest noise pruning on newly arrived unread tool results
@@ -734,17 +720,15 @@ export async function apply(ctx) {
           }
         }
       } else if (engineMode === 'candidate') {
-        // Codex Candidate: comfort-guarded tool archiving (>120K raw) + reversible TTL/drift paging + zero-hop extractive recall
+        // Candidate: size-bounded tool excerpts, reversible paging, and zero-hop recall.
         for (const n of newToolNodes) {
           st.processedToolSeqs.add(n.seq);
-          if (n.text.length > CAND_TOOL_ARCHIVE_CHARS && effectiveRawTokens > CAND_TOOL_COMPACT_START_TOKENS) {
-            st.seqCounter += 1;
-            const pid = `P${st.seqCounter}`;
-            const rawClean = stripAnsi(n.text);
-            st.archive.push({ id: pid, kind: 'tool_output', rawText: rawClean, lines: rawClean.split(/\r?\n/) });
-            const excerpt = `${candMakeToolExcerpt(n.text)}\n[Full tool output archived verbatim as ${pid}.]`;
+          if (n.text.length > candidateToolArchiveChars) {
+            const pid = `P${n.seq}`;
+            const excerpt = `${makeCandidateToolExcerpt(n.text)}\n[Full tool output archived verbatim as ${pid}.]`;
             const res = replaceToolResult(ctx, session, n.seq, excerpt);
             if (res) {
+              addCandidateArchivePage(st, pid, 'tool_output', n.text, [n.seq]);
               st.stats.prunes += 1;
               st.stats.freedTokens += res.freed;
               writeTrace({ event: 'cand_tool_excerpt', engine: engineMode, sessionId, seq: n.seq, toolName: n.toolName, ...res });
@@ -770,15 +754,14 @@ export async function apply(ctx) {
           while (split > 0 && !compactable[split - 1].safeCutAfter) split -= 1;
           const span = compactable.slice(0, split);
           if (span.length >= 2 && span[0].safeCutBefore && span[span.length - 1].safeCutAfter) {
-            st.seqCounter += 1;
-            const pid = `P${st.seqCounter}`;
+            const pid = `P${span[0].seq}`;
             const rawJoined = span.map((n) => `[${n.role}${n.toolName ? `:${n.toolName}` : ''}]\n${n.text}`).join('\n\n');
-            st.archive.push({ id: pid, kind: 'conversation', rawText: rawJoined, lines: rawJoined.split(/\r?\n/) });
             const capsule =
               `[ARCHIVED HISTORY ${pid} | ${span.length} messages]\n` +
               'Earlier conversation is retained verbatim in the reversible archive. Relevant exact excerpts will be supplied on demand.';
             const committed = commitColdReplacement(ctx, agent, span, capsule, null);
             if (committed) {
+              addCandidateArchivePage(st, pid, 'conversation', rawJoined, span.map((node) => node.seq));
               st.stats.compactions += 1;
               st.stats.freedTokens += committed.freed;
               writeTrace({ event: 'cand_page', engine: engineMode, sessionId, pageId: pid, ...committed });
@@ -786,18 +769,27 @@ export async function apply(ctx) {
           }
         }
 
-        // Append-only query-time extractive evidence on new user turn if archive is non-empty
-        if (payload.step === 1 && st.archive.length > 0 && Array.isArray(payload.messages) && payload.messages.length > 0) {
-          const incomingText = payload.messages.map((m) => flattenBlocks(m?.content)).filter(Boolean).join('\n');
-          const evidence = candExtractEvidence(incomingText, st.archive);
+        const newTurn = payload.step === 1 && st.lastRecallTurn !== payload.turn;
+        const newArchiveContent = st.archiveGeneration > st.lastRecallGeneration;
+        if (st.archive.length > 0 && (newTurn || newArchiveContent)) {
+          const evidence = extractCandidateEvidence(st.queryText, st.archive, {
+            maxChars: CAND_TOOL_RECALL_CHARS,
+            maxPassages: CAND_TOOL_RECALL_PASSAGES,
+          });
           if (evidence) {
             session.append(
               'user/message',
-              createUserMessage({ content: [{ type: 'text', text: evidence }] })
+              createUserMessage({
+                content: [{ type: 'text', text: evidence }],
+                source: { kind: name, form: 'recall' },
+              }),
+              { surfaceOp: 'append' }
             );
             st.stats.recalls += 1;
             writeTrace({ event: 'cand_extractive_recall', engine: engineMode, sessionId, chars: evidence.length });
           }
+          st.lastRecallTurn = payload.turn ?? null;
+          st.lastRecallGeneration = st.archiveGeneration;
         }
       }
 
@@ -811,6 +803,7 @@ export async function apply(ctx) {
         surfaceTokensBefore: surfaceTokens,
         surfaceTokensAfter: after.surfaceTokens,
         archivePages: st.archive.length,
+        archivedContentGeneration: st.archiveGeneration,
         syncMs: Date.now() - t0,
       });
     } catch (err) {
