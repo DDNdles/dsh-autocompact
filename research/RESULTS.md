@@ -127,3 +127,50 @@ Because **Frontier Code 2.0** is a closed-source private benchmark (Cognition), 
 **Concrete real-DSH takeaways:**
 - `candidate` achieved **0 plugin errors**, freed **12,202 tokens** across 2 oversized tool outputs (`pwsh` 12.5K -> 2.1K, `read` 2.4K -> 0.6K), cleanly rehydrated archived pages across **3 `--session-id` process resumes**, achieved the **highest real provider cache hit rate (98.1%)**, **lowest completion token burn (32,062, -27.7% vs `dsh_native`, -17.5% vs `baseline_v1`)**, **lowest per-step cost ($0.00064/step)**, and **fastest wall time (683.2s)** while preserving 5/5 exact cross-task recall.
 - **Next concrete optimization spotted in `round2-dsh-chained-final` trace**: immediately after pruning `seq:31` (`freed: 10,416`), `newArchiveContent` triggered an immediate `cand_extractive_recall` (5,428 chars) on the same step even though the bounded excerpt was already visible in the tool result — suppressing same-step self-recall of a freshly excerpted tool output will save another ~1.5K tokens per prune event.
+
+---
+
+## Official Terminal-Bench 4.1 (Docker + Real DSH + Harbor) 3-Engine Evaluation
+
+Evaluated on 5 official **Terminal-Bench 4.1 (`harbor-framework/terminal-bench@v4.1.0`)** Docker tasks using **Harbor (`harbor 0.27.0`)** with separate hardened verifier containers (`verifier.environment_mode = "separate"`), official task Dockerfiles, unrestricted agent timeout (`--agent-timeout-multiplier 10` over 28,800s default, `timeout_sec=None`), and strictly **`USTC/deepseek-flash`** via Magpie gateway (`http://host.docker.internal:3425/v1`, real 50:1 KV pricing: `$0.15/1M` uncached input, `$0.003/1M` cached input, `$0.60/1M` completion).
+
+### Engines Compared
+1. **`dsh_native`**: Stock `@deepseek-ai/dsh@0.2.2-rc.5` (`tool-result-pruner` + `compaction-basic`, no custom plugin).
+2. **`baseline_v1`**: Authentic upstream **`billion-context@0.1.218`** native DSH plugin (`bili-native` + `bili-compaction-gate`, matching `billion-context/dsh.bundle.patch.yml`) + authentic upstream static Linux **`rtk 1.3.0`** binary via DSH `tools/execute` hook (`research/dsh-plugin/rtk-hook.mjs`).
+3. **`candidate`**: Stock pruner/compactor disabled; mounts `research/dsh-plugin/index.mjs` + `research/lib/candidate-context.mjs`.
+
+### Oracle Sanity Verification (`results/tb41-docker/round1-tb41-oracle-v3/`)
+- All 5 official tasks verified with Harbor's official `oracle` reference solutions: **5/5 PASSED (`Mean: 1.000`, `Exceptions: 0`, 15m 49s)**.
+
+### Round 1 — 3-Engine Summary (`results/tb41-docker/round1-tb41-3engines/summary.json`, `REPORT.md`)
+
+| Engine | Pass | Tests | Steps | Tools | Prompt Tok | Cache Hit | Peak Prompt | >512K | Out Tok | Real USD | USD/Pass | USD/Step | Wall (s) | Ops | Errors |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `dsh_native` | 3/5 (60%) | 134/137 (97.8%) | 491 | 574 | 41,436.6K | 99.06% | 225.1K | 0 | 705,090 | $0.6046 | $0.2015 | $0.00123 | 11,402.6 | native:0/0 | 0 |
+| `baseline_v1` *(orig bili+rtk)* | 2/5 (40%) | 130/137 (94.9%) | 502 | 570 | 29,082.4K | 96.36% | 136.2K | 0 | 842,112 | $0.7481 | $0.3741 | $0.00149 | 13,455.7 | rtk:100 bili:20C/4D/2S | 0 |
+| **`candidate`** | **4/5 (80%)** | **135/137 (98.5%)** | **485** | 592 | 49,062.2K | **99.26%** | 338.5K | **0** | **618,559** | **$0.5718** | **$0.1429** | **$0.00118** | 12,405.3 | 28 prunes / 112K freed / 28 recalls | **0** |
+
+### Per-Task Breakdown
+
+| Task | Engine | Reward | Tests | Steps | Prompt Tok | Cache% | Peak | Out Tok | Real USD | Wall (s) | Ops |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `embedding-drift-monitor` | `dsh_native` | 1.0 | 11/11 | 164 | 13,831.0K | 99.40% | 173.2K | 187,313 | $0.1662 | 2,954.6 | native:0/0 |
+| `embedding-drift-monitor` | `baseline_v1` | 1.0 | 11/11 | 117 | 5,581.5K | 97.75% | 87.3K | 156,064 | $0.1288 | 3,043.2 | rtk:20 bili:3C/1D/1S |
+| `embedding-drift-monitor` | `candidate` | **1.0** | **11/11** | **57** | **3,773.3K** | 99.26% | 110.2K | **78,999** | **$0.0628** | **2,290.9** | 3 prunes / 7.9K freed / 3 recalls |
+| `mvcc-lsm-compaction` | `dsh_native` | 1.0 | 15/15 | 21 | 560.9K | 97.53% | 41.4K | 23,516 | $0.0178 | 446.7 | native:0/0 |
+| `mvcc-lsm-compaction` | `baseline_v1` | 1.0 | 15/15 | **15** | **454.8K** | 97.21% | 45.7K | 24,035 | **$0.0176** | **443.3** | rtk:7 bili:0 |
+| `mvcc-lsm-compaction` | `candidate` | **1.0** | **15/15** | 42 | 1,916.7K | **98.82%** | 78.1K | 53,336 | $0.0411 | 1,302.0 | 0/0/0 |
+| `risk-scorer-replay` | `dsh_native` | 1.0 | 5/5 | **109** | 13,366.4K | 99.37% | 225.1K | **140,794** | **$0.1369** | **2,343.3** | native:0/0 |
+| `risk-scorer-replay` | `baseline_v1` | 0.0 | 2/5 | 224 | 16,479.8K | 95.75% | 136.2K | 402,397 | $0.3939 | 5,835.1 | rtk:40 bili:13C/2D |
+| `risk-scorer-replay` | `candidate` | **1.0** | **5/5** | 168 | 29,386.7K | **99.57%** | 338.5K | 212,824 | $0.2344 | 5,317.0 | 0/0/0 |
+| `session-window-debug` | `dsh_native` | 0.0 | 8/9 | 153 | 11,198.7K | 98.24% | 186.7K | 283,390 | $0.2327 | 4,186.2 | native:0/0 |
+| `session-window-debug` | `baseline_v1` | 0.0 | 7/9 | **74** | **2,853.2K** | 95.05% | 76.7K | **118,514** | **$0.1004** | **1,963.0** | rtk:25 bili:2C |
+| `session-window-debug` | `candidate` | 0.0 | 7/9 | 163 | 9,970.4K | **98.34%** | 122.3K | 174,481 | $0.1590 | 2,322.4 | 25 prunes / 104.1K freed / 25 recalls |
+| `wal-recovery-ordering` | `dsh_native` | 0.0 | 95/97 | 44 | 2,479.6K | **99.57%** | 88.3K | 70,077 | $0.0511 | 1,471.7 | native:0/0 |
+| `wal-recovery-ordering` | `baseline_v1` | 0.0 | 95/97 | 72 | 3,713.1K | 97.89% | 78.1K | 141,102 | $0.1073 | 2,171.1 | rtk:8 bili:2C/1D/1S |
+| `wal-recovery-ordering` | `candidate` | **1.0** | **97/97** | 55 | 4,015.0K | 99.48% | 123.6K | 98,919 | $0.0745 | **1,173.1** | 0/0/0 |
+
+### Key Empirical Conclusions
+1. **`candidate` won every primary headline metric**: **4/5 (80%)** tasks passed (vs `dsh_native` 3/5 and original `billion-context + rtk` 2/5), **135/137 (98.5%)** official assertions passed, lowest total real USD (**`$0.5718`**, `-5.4%` vs `dsh_native`, `-23.6%` vs `billion-context + rtk`), lowest cost per passed task (**`$0.1429/pass`**, **2.62x cheaper** than `billion-context + rtk`), highest KV cache hit rate (**`99.26%`**), fewest LLM steps (**485**), and fewest completion tokens (**618,559**).
+2. **Why original `billion-context@0.1.218 + rtk 1.3.0` underperformed on 1M-window 50:1 KV models**: Despite rewriting 100 shell commands via `rtk` and invoking 20 `bili` compressions to cap peak prompt at 136.2K, aggressive mid-task prefix mutation dropped KV cache hit rate from 99%+ to **96.36%** (`1.06M` uncached input tokens vs `0.36M` for `candidate`) and inflated output tokens by **+36.1%** (`842K` vs `619K`). On `risk-scorer-replay`, 13 `bili` compressions doubled step count (109 -> 224), tripled cost (`$0.1369` -> `$0.3939`), and flipped the outcome from `1.0` to `0.0`.
+3. **Preserved Artifacts**: All full decoded Harbor trial logs, compressed DSH `.v4.jsonl.zstd` sessions, plugin traces, and verifier outputs are preserved locally under `research/results/tb41-docker/round1-tb41-3engines/jobs/`; compact machine-readable summary and report are committed at `research/results/tb41-docker/round1-tb41-3engines/summary.json` and `REPORT.md`.

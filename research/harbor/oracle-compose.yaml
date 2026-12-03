@@ -1,0 +1,10 @@
+services:
+  main:
+    build:
+      args:
+        http_proxy: "http://host.docker.internal:7897"
+        https_proxy: "http://host.docker.internal:7897"
+        HTTP_PROXY: "http://host.docker.internal:7897"
+        HTTPS_PROXY: "http://host.docker.internal:7897"
+      extra_hosts:
+        - "host.docker.internal:host-gateway"

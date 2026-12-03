@@ -6,8 +6,12 @@ Thumbs.db
 src/algorithm/lab/.cache/
 src/algorithm/lab/runs/
 research/.cache/
+research/.venv-harbor/
+**/__pycache__/
+*.pyc
 research/results/*.raw.json
 research/results/dsh-e2e/**/_verify_*/
 research/results/dsh-e2e/**/*.session.jsonl
 research/results/dsh-e2e/**/*.stdout.jsonl
 research/results/dsh-e2e/**/*.stderr.log
+research/results/tb41-docker/**/jobs/

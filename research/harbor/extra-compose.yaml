@@ -1,0 +1,20 @@
+services:
+  main:
+    build:
+      args:
+        http_proxy: "http://host.docker.internal:7897"
+        https_proxy: "http://host.docker.internal:7897"
+        HTTP_PROXY: "http://host.docker.internal:7897"
+        HTTPS_PROXY: "http://host.docker.internal:7897"
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "dsh-linux-runtime:/opt/dsh-runtime:ro"
+      - "C:/Users/30959/.claude/projects/bin/Better-DeepSeek-Harness/dsh-autocompact/research/dsh-plugin:/opt/dsh-research/dsh-plugin:ro"
+      - "C:/Users/30959/.claude/projects/bin/Better-DeepSeek-Harness/dsh-autocompact/research/lib:/opt/dsh-research/lib:ro"
+
+volumes:
+  dsh-linux-runtime:
+    external: true
