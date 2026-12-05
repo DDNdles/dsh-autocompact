@@ -43,6 +43,10 @@ Daher entfernt `v0.5.0` eigenes RTK-Pruning, eigene Zusammenfassungen, Frontend-
 1. **Vom Modell aufrufbares Tool `compact_context`** (ruft native DSH-Kompaktierung auf)
 2. **Aufgabenwechsel-Prüfung bei neuer Nutzernachricht** (erkennt das Hauptmodell eine neue Aufgabe, faltet die native DSH-Kompaktierung die vorherige Historie)
 
+<p align="center">
+  <img alt="Auto Compact Ablaufübersicht" src="../../docs/preview.svg" width="100%" />
+</p>
+
 <img alt="01" src="../assets/route-01.svg" width="100%" />
 
 ## Benchmarks: Nichtstun ist meist am besten

@@ -43,6 +43,10 @@ En conséquence, `v0.5.0` supprime totalement l'élagage RTK personnalisé, les 
 1. **Outil `compact_context` appelable par le modèle** (délègue au compactage natif DSH)
 2. **Détection de nouvelle tâche sur chaque message utilisateur** (si le modèle principal détecte une nouvelle tâche, replie l'historique via le compactage natif DSH)
 
+<p align="center">
+  <img alt="Aperçu du fonctionnement d'Auto Compact" src="../../docs/preview.svg" width="100%" />
+</p>
+
 <img alt="01" src="../assets/route-01.svg" width="100%" />
 
 ## Benchmarks : ne rien faire est souvent le meilleur choix

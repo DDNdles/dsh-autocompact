@@ -43,6 +43,10 @@ Por isso, a `v0.5.0` remove totalmente a poda RTK customizada, resumos próprios
 1. **Ferramenta `compact_context` para o modelo** (aciona a compactação nativa do DSH)
 2. **Revisão de nova tarefa a cada mensagem do usuário** (quando o modelo principal detecta nova tarefa, dobra o histórico anterior via compactação nativa do DSH)
 
+<p align="center">
+  <img alt="Prévia do fluxo do Auto Compact" src="../../docs/preview.svg" width="100%" />
+</p>
+
 <img alt="01" src="../assets/route-01.svg" width="100%" />
 
 ## Benchmarks: não fazer nada costuma ser o melhor

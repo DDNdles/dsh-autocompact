@@ -43,6 +43,10 @@ Accordingly, `v0.5.0` strips out custom RTK pruning, custom summarizers, fronten
 1. **Model-callable `compact_context` tool** (delegates to DSH native compaction)
 2. **New-user-message task-switch review** (when the primary model detects a new task, delegates to DSH native compaction to fold prior history)
 
+<p align="center">
+  <img alt="Auto Compact workflow preview" src="../../docs/preview.svg" width="100%" />
+</p>
+
 <img alt="01" src="../assets/route-01.svg" width="100%" />
 
 ## Benchmarks: Doing Nothing Is Usually Best

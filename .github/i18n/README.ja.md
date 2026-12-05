@@ -43,6 +43,10 @@ Docker + Terminal-Bench 4.1 での実測検証の結果、結論は明確でし�
 1. **モデル呼び出し用 `compact_context` ツール**（DSH ネイティブ圧縮を実行）
 2. **新規ユーザーメッセージ時のタスク切替判定**（主モデルが別タスクと判定したら DSH ネイティブ圧縮で過去履歴を畳む）
 
+<p align="center">
+  <img alt="Auto Compact ワークフロー概要" src="../../docs/preview.svg" width="100%" />
+</p>
+
 <img alt="01" src="../assets/route-01.svg" width="100%" />
 
 ## ベンチマーク結果：何もしないのが最善

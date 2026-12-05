@@ -43,6 +43,10 @@
 1. **注册给模型的 `compact_context` 压缩工具**（调用 DSH 原生压缩）
 2. **用户新消息主模型审查**（判定切换到新任务时，调用 DSH 原生压缩折叠前置历史）
 
+<p align="center">
+  <img alt="自动上下文压缩工作原理预览" src="docs/preview.zh.svg" width="100%" />
+</p>
+
 <img alt="01" src=".github/assets/route-01.svg" width="100%" />
 
 ## 算法实测：什么都不做是最好的
