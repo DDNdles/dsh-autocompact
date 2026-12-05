@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Auto Compact",
+    "description": "Minimal headless task-switch compaction plugin: model-callable compact_context tool and new-message task-switch review backed directly by DSH's native compaction engine",
+    "detail": "docs/DETAIL.md"
+  }
+}

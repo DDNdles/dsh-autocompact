@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" fill="none">
+  <rect width="640" height="300" rx="14" fill="#F5F6FC" />
+  <!-- Left card: Single conversation switching tasks -->
+  <rect x="20" y="20" width="286" height="260" rx="12" fill="#FFFFFF" stroke="#E4E8F5" />
+  <rect x="34" y="34" width="96" height="10" rx="5" fill="#CBD5F5" />
+  <rect x="220" y="31" width="72" height="16" rx="8" fill="#F1F5F9" stroke="#E2E8F0" />
+  <text x="256" y="42" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" font-weight="600" fill="#475569">单对话多任务</text>
+
+  <!-- Prior Task A block -->
+  <rect x="34" y="58" width="258" height="72" rx="10" fill="#F8FAFF" stroke="#E2E8F8" />
+  <circle cx="48" cy="75" r="4.5" fill="#94A3B8" />
+  <text x="59" y="79" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#334155">前置任务 A · 已完成历史</text>
+  <rect x="44" y="90" width="204" height="7" rx="3.5" fill="#CBD5E1" />
+  <rect x="44" y="103" width="232" height="7" rx="3.5" fill="#CBD5E1" fill-opacity="0.7" />
+  <rect x="44" y="116" width="166" height="6" rx="3" fill="#CBD5E1" fill-opacity="0.5" />
+
+  <!-- Trigger 1: New-message review -->
+  <rect x="34" y="142" width="258" height="58" rx="9" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.2" />
+  <circle cx="50" cy="161" r="6" fill="url(#ac_zh_blue)" />
+  <text x="63" y="165" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#1D4ED8">用户新消息 · 任务切换审查</text>
+  <text x="44" y="186" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="10" fill="#2563EB">{"newTask": true}</text>
+  <text x="278" y="165" text-anchor="end" font-family="system-ui,sans-serif" font-size="11" fill="#3B82F6">→</text>
+
+  <!-- Trigger 2: Model compact_context tool -->
+  <rect x="34" y="210" width="258" height="56" rx="9" fill="#F0FDFA" stroke="#14B8A6" stroke-width="1.2" />
+  <circle cx="50" cy="229" r="6" fill="url(#ac_zh_teal)" />
+  <text x="63" y="233" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="11" font-weight="600" fill="#0F766E">模型主动调用压缩工具</text>
+  <text x="44" y="253" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="10" fill="#0D9488">compact_context({ reason })</text>
+  <text x="278" y="233" text-anchor="end" font-family="system-ui,sans-serif" font-size="11" fill="#14B8A6">→</text>
+
+  <!-- Connecting arrow -->
+  <path d="M292 171H316" stroke="#3B82F6" stroke-width="2" stroke-dasharray="4 3" />
+  <path d="M312 166L318 171L312 176" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Right card: DSH Native Compaction Engine -->
+  <rect x="322" y="20" width="298" height="260" rx="12" fill="#FFFFFF" stroke="#D5DFF8" stroke-width="1.5" />
+  <path d="M322 32C322 25.3726 327.373 20 334 20H608C614.627 20 620 25.3726 620 32V52H322V32Z" fill="#F8FAFF" />
+  <line x1="322" y1="52" x2="620" y2="52" stroke="#E5E9F5" />
+  <rect x="334" y="26" width="176" height="20" rx="6" fill="#FFFFFF" stroke="#E2E8F8" />
+  <circle cx="346" cy="36" r="4" fill="url(#ac_zh_blue)" />
+  <text x="356" y="40" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="10.5" font-weight="600" fill="#0F172A">DSH 原生压缩引擎</text>
+  <rect x="540" y="28" width="68" height="16" rx="8" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="574" y="39" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" font-weight="600" fill="#1D4ED8">极简无头</text>
+
+  <!-- Native API box -->
+  <rect x="338" y="66" width="266" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
+  <circle cx="353" cy="88" r="5" fill="#10B981" fill-opacity="0.2" />
+  <circle cx="353" cy="88" r="2.5" fill="#10B981" />
+  <text x="366" y="84" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="10.5" font-weight="600" fill="#0F172A">ctx.compaction.compactRegion</text>
+  <text x="366" y="100" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#64748B">自动避开系统区与未闭合工具调用对</text>
+
+  <!-- Compacted Checkpoint -->
+  <rect x="338" y="122" width="266" height="42" rx="8" fill="#ECFDF5" stroke="#A7F3D0" />
+  <text x="352" y="139" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="10.5" font-weight="600" fill="#047857">前置任务 A · 已折叠为原生检查点</text>
+  <rect x="352" y="148" width="184" height="6" rx="3" fill="#10B981" fill-opacity="0.45" />
+
+  <!-- Clean New Task B -->
+  <rect x="338" y="176" width="266" height="54" rx="9" fill="#FFFFFF" stroke="#CBD5F5" />
+  <text x="352" y="195" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="10.5" font-weight="600" fill="#1E293B">新任务 B · 清爽上下文继续回答</text>
+  <rect x="352" y="205" width="224" height="6" rx="3" fill="#3B82F6" fill-opacity="0.45" />
+  <rect x="352" y="216" width="168" height="6" rx="3" fill="#64748B" fill-opacity="0.35" />
+
+  <!-- Footer pill -->
+  <rect x="338" y="242" width="266" height="24" rx="7" fill="#F8FAFC" stroke="#E2E8F0" stroke-dasharray="3 3" />
+  <text x="471" y="257" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="10" fill="#64748B">无自定义剪枝 · 无前端注入 · 保留原生 /compact</text>
+
+  <defs>
+    <linearGradient id="ac_zh_blue" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#69B9FF" />
+      <stop offset="1" stop-color="#324DE2" />
+    </linearGradient>
+    <linearGradient id="ac_zh_teal" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#45E7A4" />
+      <stop offset="1" stop-color="#05909D" />
+    </linearGradient>
+  </defs>
+</svg>

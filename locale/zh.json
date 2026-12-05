@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "自动上下文压缩",
+    "description": "面向单对话明确切换不同任务的极简无头压缩插件：提供模型 compact_context 工具与新消息任务切换审查，底层直接调用 DSH 原生压缩引擎",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

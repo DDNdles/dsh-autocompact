@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Automatische Kontextkomprimierung",
+    "description": "Minimalistisches Headless-Plugin für klare Aufgabenwechsel in einer Unterhaltung: compact_context-Tool und Aufgabenwechsel-Prüfung bei neuen Nachrichten direkt über die native DSH-Komprimierung",
+    "detail": "docs/DETAIL.md"
+  }
+}

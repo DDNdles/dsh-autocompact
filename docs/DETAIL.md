@@ -1,7 +1,8 @@
-## Core Features (Minimal Headless)
+![When switching tasks inside one conversation, compact_context or the new-message task-switch reviewer delegates directly to DSH's native compaction engine](preview.svg)
 
-Empirical benchmarks on 1M-window models with prefix caching show that doing nothing during active single tasks generally outperforms complex compaction or pruning heuristics. This plugin therefore ships **no custom pruning/compaction algorithms and no frontend UI**, focusing solely on **distinct task switches inside one continuous conversation** via **DSH's native compaction engine**:
+## Highlights
 
-- **Model-callable `compact_context` tool**: Exposes a lightweight tool that delegates directly to DSH's native `ctx.compaction.compactRegion` when finishing an unrelated task or switching topics
-- **New-message task-switch review**: On each new user turn, asks the active primary model whether the message starts a new task (strict JSON `{"newTask": true|false}`) and compacts prior history natively if true
-- **Zero clutter, zero frontend**: Leaves DSH's built-in `tool-result-pruner`, `compaction-basic`, and `/compact` completely untouched with no UI bundle or system-prompt injection
+- **Scoped to clear task switches**: On 1M-window models with prefix caching, complex in-task pruning usually hurts rather than helps; this plugin ships zero custom pruning or summarization heuristics and focuses solely on distinct task switches inside one conversation.
+- **Model-callable `compact_context` tool**: Registers a lightweight tool so the model can fold completed, unrelated task history through DSH's native `ctx.compaction.compactRegion`.
+- **New-message task-switch review**: On each incoming user message, asks the active primary model whether it starts a new task (strict JSON `{"newTask": true|false}`) and triggers native compaction before replying if true.
+- **Minimal headless, zero clutter**: No frontend UI, settings panel, token-savings widget, or system-prompt injection—leaving DSH's built-in `tool-result-pruner`, `compaction-basic`, and `/compact` completely untouched.

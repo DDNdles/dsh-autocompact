@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Compactação automática de contexto",
+    "description": "Plugin minimalista sem interface para trocas claras de tarefa na mesma conversa: ferramenta compact_context e revisão de nova tarefa delegadas diretamente ao motor nativo de compactação do DSH",
+    "detail": "docs/DETAIL.md"
+  }
+}

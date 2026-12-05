@@ -9,11 +9,13 @@
   "exports": {
     ".": "./dist/host/index.js",
     "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "locale",
     "docs",
     "benchmarks",
     "icon.svg",
